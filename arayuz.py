@@ -102,17 +102,19 @@ def baski_karti_ciz(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_y
     </div>
     """
     st.markdown(html_kod, unsafe_allow_html=True)
-st.title("📡 AI Canlı Baskı Radarı & Maç Analiz Sistemi")
-sekme1, sekme2 = st.tabs(["🎯 Tek Maç Detaylı Analiz", "📡 AI Canlı Baskı Radarı (Tüm Canlı Maçlar)"])
+st.title("📡 AI Canlı Baskı Radarı & Maç Analiz")
+sekme1, sekme2 = st.tabs(["🎯 Tek Maç Analizi", "📡 AI Canlı Baskı Radarı"])
 
 with sekme1:
-    st.sidebar.header("📅 Tarih ve Lig Seçimi")
-    secilen_tarih = st.sidebar.date_input("Tarih Seçin:", datetime.now())
+    # MOBİL VE MASAÜSTÜ İÇİN ANA EKRAN SEÇİM KUTULARI
+    col_s1, col_s2 = st.columns(2)
+    with col_s1:
+        secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
+    with col_s2:
+        lig_adi = st.selectbox("🏆 Lig Seçin:", list(LIGLER.keys()))
+
     tarih_str = secilen_tarih.strftime("%Y%m%d")
-
-    lig_adi = st.sidebar.selectbox("Lig Seçin:", list(LIGLER.keys()))
     lig_kodu = LIGLER[lig_adi]
-
     maclar = maclari_cek(lig_kodu, tarih_str)
 
     if not maclar:
@@ -125,7 +127,7 @@ with sekme1:
             etiket = f"[{d_det}] ({l_ad}) {m['name']}" if l_ad else f"[{d_det}] {m['name']}"
             secenekler[etiket] = m
 
-        secim = st.sidebar.selectbox("Analiz Edilecek Maç:", list(secenekler.keys()))
+        secim = st.selectbox("⚽ Analiz Edilecek Maçı Seçin:", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
