@@ -127,11 +127,23 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
     """, unsafe_allow_html=True)
 
 st.markdown("## ⚽ **FutXG** — Yapay Zeka Maç Analiz & Canlı Baskı Sistemi")
-secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
+
+col_ust1, col_ust2 = st.columns([1, 2])
+with col_ust1:
+    secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
+with col_ust2:
+    arama_kelime = st.text_input("🔍 Lig veya Takım Ara (Örn: Malezya, Tayland, Irak, İngiltere):", "").strip().lower()
+
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 
 with st.spinner("Maç verileri yükleniyor..."):
     tum_maclar = gunun_tum_maclarini_cek(tarih_str)
+
+if arama_kelime:
+    tum_maclar = [
+        m for m in tum_maclar
+        if arama_kelime in m.get("name", "").lower() or arama_kelime in m.get("league", {}).get("name", "").lower()
+    ]
 
 baslamamis_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "pre"]
 canli_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "in"]
@@ -212,7 +224,6 @@ with sekme1:
             </div>
         </div>
         """, unsafe_allow_html=True)
-
         ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
         en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
 
@@ -228,13 +239,26 @@ with sekme1:
         renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
         renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
 
-        with st.expander("⏱️ Detaylı İlk Yarı (2.5 Üst / KG / Diğer) & 1'den 2 / 2'den 1 Oranları"):
+        with st.expander("⏱️ Detaylı İlk Yarı & Takım Gol İstatistikleri (Ev / Dep İY & MS Üst)"):
             d1, d2, d3, d4, d5 = st.columns(5)
             d1.metric("İY 2.5 ÜST", f"%{sonuc['iy_25_ust']:.1f}")
             d2.metric("İY KG VAR", f"%{sonuc['iy_kg_var']:.1f}")
             d3.metric("İY DİĞER (4+)", f"%{sonuc['iy_diger']:.2f}")
             d4.metric("1'den 2 İhtimali", f"%{sonuc['iht_1_2']:.2f}")
             d5.metric("2'den 1 İhtimali", f"%{sonuc['iht_2_1']:.2f}")
+
+            st.divider()
+            t1, t2, t3, t4 = st.columns(4)
+            t1.metric("Ev İY 0.5 ÜST", f"%{sonuc['ev_iy_05_ust']:.1f}")
+            t2.metric("Ev İY 1.5 ÜST", f"%{sonuc['ev_iy_15_ust']:.1f}")
+            t3.metric("Dep İY 0.5 ÜST", f"%{sonuc['dep_iy_05_ust']:.1f}")
+            t4.metric("Dep İY 1.5 ÜST", f"%{sonuc['dep_iy_15_ust']:.1f}")
+
+            t5, t6, t7, t8 = st.columns(4)
+            t5.metric("Ev MS 1.5 ÜST", f"%{sonuc['ev_15_ust']:.1f}")
+            t6.metric("Ev MS 2.5 ÜST", f"%{sonuc['ev_25_ust']:.1f}")
+            t7.metric("Dep MS 1.5 ÜST", f"%{sonuc['dep_15_ust']:.1f}")
+            t8.metric("Dep MS 2.5 ÜST", f"%{sonuc['dep_25_ust']:.1f}")
 
         st.markdown("<div class='ana-kart'><b>FutXG AI Gol Dakikası Yoğunluğu (%)</b>", unsafe_allow_html=True)
         grafik_df = pd.DataFrame({ev: sonuc["ev_dk_yogunluk"], dep: sonuc["dep_dk_yogunluk"]}, index=sonuc["dakika_araliklari"])
@@ -287,5 +311,3 @@ with sekme3:
                 </div>
             </div>
             """, unsafe_allow_html=True)
-
-
