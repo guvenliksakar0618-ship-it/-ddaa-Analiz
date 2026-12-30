@@ -3,9 +3,23 @@ import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 from datetime import datetime, timedelta
+import urllib.parse
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
+
+def arma_olustur(takim_adi, renk_hex):
+    temiz = takim_adi.strip()
+    harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
+    if len(harfler) < 2 and len(temiz) >= 2:
+        harfler = temiz[:2].upper()
+    svg = f'''<svg xmlns="http://w3.org" width="80" height="80" viewBox="0 0 80 80">
+    <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="{renk_hex}"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+    <path d="M40 4 L72 16 V42 C72 60 56 72 40 76 C24 72 8 60 8 42 V16 Z" fill="url(#g)" stroke="#e2e8f0" stroke-width="3"/>
+    <text x="40" y="48" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">{harfler}</text>
+    </svg>'''
+    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
 def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
@@ -34,15 +48,18 @@ def mackolik_bulten_cek(tarih_str):
         if res.status_code == 200:
             data = res.json()
             for m in data.get("m", []):
-                if len(m) > 15:
+                if len(m) > 16:
                     mid = str(m[0])
-                    ev_ad = str(m[1])
-                    dep_ad = str(m[2])
-                    saat_str = str(m[4]) if m[4] else "00:00"
+                    ev_id = str(m[1])
+                    ev_ad = str(m[2])
+                    dep_id = str(m[3])
+                    dep_ad = str(m[4])
                     durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
-                    ev_skor = str(m[10]) if m[10] not in (None, "") else "0"
-                    dep_skor = str(m[11]) if m[11] not in (None, "") else "0"
-                    dk_bilgi = str(m[6]) if len(m) > 6 and m[6] else saat_str
+                    dk_bilgi = str(m[6]) if m[6] else ""
+                    ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
+                    dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
+                    saat_str = str(m[16]) if m[16] and ":" in str(m[16]) else "00:00"
+
                     lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
                     lig_ad = f"{lig_bilgi[1]} - {lig_bilgi[3]}" if len(lig_bilgi) > 3 else "Dünya Ligi"
 
@@ -68,8 +85,8 @@ def mackolik_bulten_cek(tarih_str):
                         "status": {"type": {"state": state, "shortDetail": f"{dk_bilgi}'"}},
                         "competitions": [{
                             "competitors": [
-                                {"homeAway": "home", "score": ev_skor, "team": {"id": str(m[8]), "displayName": ev_ad}},
-                                {"homeAway": "away", "score": dep_skor, "team": {"id": str(m[9]), "displayName": dep_ad}}
+                                {"homeAway": "home", "score": ev_skor, "team": {"id": ev_id, "displayName": ev_ad}},
+                                {"homeAway": "away", "score": dep_skor, "team": {"id": dep_id, "displayName": dep_ad}}
                             ]
                         }],
                         "mk_ham": m
@@ -160,14 +177,9 @@ def gercek_veri_ve_analiz(mac):
     ev_ad = ev_t["team"]["displayName"]
     dep_ad = dep_t["team"]["displayName"]
 
-    if str(mac.get("id", "")).startswith("mk_"):
-        logo_host = "https://im." + "mackolik" + ".com/img/takimlar/"
-        ev_logo = f"{logo_host}{ev_id}.gif"
-        dep_logo = f"{logo_host}{dep_id}.gif"
-    else:
-        varsayilan_logo = "https://espncdn.com"
-        ev_logo = ev_t["team"].get("logo") or varsayilan_logo
-        dep_logo = dep_t["team"].get("logo") or varsayilan_logo
+    # Kırılmayan Şık Takım Arması Rozetleri
+    ev_logo = ev_t["team"].get("logo") or arma_olustur(ev_ad, "#0284c7")
+    dep_logo = dep_t["team"].get("logo") or arma_olustur(dep_ad, "#dc2626")
 
     tablo = puan_tablosu_cek(gercek_lig)
     ev_son = takim_son_maclar_cek(gercek_lig, ev_id)
