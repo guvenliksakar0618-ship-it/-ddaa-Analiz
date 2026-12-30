@@ -42,9 +42,11 @@ def mackolik_bulten_cek(tarih_str):
         "Referer": mk_ref
     }
 
+    # Standart bülten + tüm alt/gençlik ligleri (Irak U21, Hong Kong U22, Tayland vb.)
     urller = [
         f"{mk_host}/livedata?date={mk_tarih}",
-        f"{mk_host}/livedata?date={mk_tarih}&l=0"
+        f"{mk_host}/livedata?date={mk_tarih}&l=0",
+        f"{mk_host}/livedata?date={mk_tarih}&all=1"
     ]
 
     mac_listesi = []
@@ -74,9 +76,12 @@ def mackolik_bulten_cek(tarih_str):
                         if len(lig_bilgi) > 3:
                             ulke = str(lig_bilgi[1])
                             lig = str(lig_bilgi[3])
-                            if "tayland" in ulke.lower() or "thailand" in ulke.lower():
+                            u_low = ulke.lower()
+                            if "ırak" in u_low or "iraq" in u_low:
+                                lig_ad = f"🇮🇶 {ulke} - {lig}"
+                            elif "tayland" in u_low or "thailand" in u_low:
                                 lig_ad = f"🇹🇭 {ulke} - {lig}"
-                            elif "hong kong" in ulke.lower():
+                            elif "hong kong" in u_low:
                                 lig_ad = f"🇭🇰 {ulke} - {lig}"
                             else:
                                 lig_ad = f"{ulke} - {lig}"
@@ -109,8 +114,7 @@ def mackolik_bulten_cek(tarih_str):
 
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = mackolik_bulten_cek(tarih_str)
-    # Tayland 1. Lig (tha.1), Hong Kong (hkg.1) ve genel dünya bülteni tamamlayıcısı
-    for kod in ["tha.1", "all", "hkg.1"]:
+    for kod in ["all", "tha.1", "hkg.1", "irq.1"]:
         url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
         try:
             res = requests.get(url, timeout=10)
@@ -120,8 +124,6 @@ def gunun_tum_maclarini_cek(tarih_str):
                 for m in res.json().get("events", []):
                     m_ad = m.get("name", "").lower()
                     if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
-                        if kod == "tha.1":
-                            m["league"] = {"name": "🇹🇭 Tayland 1. Lig (Thai League 1)", "slug": "tha.1"}
                         maclar.append(m)
         except Exception:
             pass
@@ -352,3 +354,4 @@ def gercek_veri_ve_analiz(mac):
         "ev_baski": ev_baski, "dep_baski": dep_baski, "ev_hak": ev_hak,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
