@@ -8,8 +8,8 @@ ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
 
 LIGLER = {
     "🇹🇷 Türkiye Süper Lig": ("tur.1", ["super lig", "turkish"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": ("eng.1", ["english premier league"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": ("eng.2", ["english league championship", "championship"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": ("eng.1", ["english premier league", "premier league"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": ("eng.2", ["championship"]),
     "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 1. Lig (League One)": ("eng.3", ["league one"]),
     "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 2. Lig (League Two)": ("eng.4", ["league two"]),
     "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig": ("eng.5", ["national league"]),
@@ -24,26 +24,26 @@ LIGLER = {
     "🇳🇱 Hollanda Eredivisie": ("ned.1", ["eredivisie"]),
     "🇧🇪 Belçika Pro League": ("bel.1", ["belgian"]),
     "🏴󠁧󠁢󠁳󠁣󠁴󠁿 İskoçya Premiership": ("sco.1", ["scottish premiership"]),
-    "🇬🇧 Kuzey İrlanda Premiership": ("nir.1", ["northern ireland", "premiership"]),
+    "🇬🇧 Kuzey İrlanda Premiership": ("nir.1", ["northern ireland"]),
     "🇬🇧 Kuzey İrlanda Championship": ("all", ["northern ireland championship"]),
     "🏴󠁧󠁢󠁷󠁬󠁳󠁿 Galler Premier Lig": ("wal.1", ["welsh", "cymru"]),
     "🇮🇷 İran Pro Ligi": ("all", ["iran"]),
-    "🇸🇦 Suudi Arabistan Pro Lig": ("ksa.1", ["saudi pro", "saudi arabia"]),
+    "🇸🇦 Suudi Arabistan Pro Lig": ("ksa.1", ["saudi"]),
     "🇸🇦 Suudi Arabistan 1. & 2. Lig": ("all", ["saudi"]),
-    "🇪🇬 Mısır Premier Lig": ("egy.1", ["egyptian premier"]),
+    "🇪🇬 Mısır Premier Lig": ("egy.1", ["egypt"]),
     "🇪🇬 Mısır 2. Lig": ("all", ["egypt"]),
     "🇦🇪 BAE - Arap Körfez Ligi": ("uae.1", ["uae", "arabian gulf"]),
     "🇯🇴 Ürdün Pro Ligi": ("all", ["jordan"]),
     "🇺🇬 Uganda Premier Ligi": ("all", ["uganda"]),
-    "🇩🇿 Cezayir 1. Lig": ("alg.1", ["algerian ligue 1"]),
+    "🇩🇿 Cezayir 1. Lig": ("alg.1", ["algeria"]),
     "🇩🇿 Cezayir 2. Lig": ("all", ["algeria"]),
     "🇴🇲 Umman Ligi": ("all", ["oman"]),
     "🇮🇶 Irak Ligi": ("all", ["iraq"]),
     "🇲🇦 Fas Premier Ligi": ("mar.1", ["botola", "morocco"]),
-    "🇦🇺 Avustralya A-Ligi": ("aus.1", ["a-league men", "australian a-league"]),
+    "🇦🇺 Avustralya A-Ligi": ("aus.1", ["a-league"]),
     "🇦🇺 Avustralya A-Ligi Kadınlar": ("aus.w.1", ["a-league women"]),
     "🇦🇺 Tazmanya Premier Lig": ("all", ["tasmania"]),
-    "🇹🇭 Tayland 1. Lig": ("tha.1", ["thai league"]),
+    "🇹🇭 Tayland 1. Lig": ("tha.1", ["thai"]),
     "🇯🇲 Jamaika Premier Lig": ("jam.1", ["jamaica"]),
     "🇧🇷 Brezilya Serie A": ("bra.1", ["brasileiro"]),
     "🇦🇷 Arjantin Liga Profesional": ("arg.1", ["liga profesional"]),
@@ -54,40 +54,36 @@ LIGLER = {
     "🏆 UEFA Konferans Ligi": ("uefa.europa.conf", ["conference league"])
 }
 
+def tr_saati_bul(mac_obj):
+    try:
+        ham_tarih = mac_obj.get("date", "")[:16]
+        utc_dt = datetime.strptime(ham_tarih, "%Y-%m-%dT%H:%M")
+        tr_dt = utc_dt + timedelta(hours=3)
+        return tr_dt.strftime("%H:%M")
+    except Exception:
+        return "--:--"
+
 def maclari_cek(lig_bilgi, tarih_str):
     lig_kodu, anahtar_kelimeler = lig_bilgi if isinstance(lig_bilgi, tuple) else (lig_bilgi, [])
-    
-    # Saat farkı kaymasını önlemek için seçilen gün ve ertesi günü birlikte sorgula
-    secilen_dt = datetime.strptime(tarih_str, "%Y%m%d")
-    ertesi_str = (secilen_dt + timedelta(days=1)).strftime("%Y%m%d")
-    tarih_araligi = f"{tarih_str}-{ertesi_str}"
-
     bulunan_maclar = []
     eklenen_idler = set()
 
-    # 1. Doğrudan lig kodu varsa oradan çek
     if lig_kodu and lig_kodu != "all":
-        url = f"{ESPN_BASE}{lig_kodu}/scoreboard?dates={tarih_araligi}"
+        url = f"{ESPN_BASE}{lig_kodu}/scoreboard?dates={tarih_str}"
         res = requests.get(url, timeout=10)
         if res.status_code == 200:
             for m in res.json().get("events", []):
-                # Türkiye saatine (UTC+3) göre tarihi kontrol et
-                mac_utc = datetime.strptime(m["date"][:16], "%Y-%m-%dT%H:%M")
-                mac_tr = mac_utc + timedelta(hours=3)
-                if mac_tr.strftime("%Y%m%d") == tarih_str and m["id"] not in eklenen_idler:
+                if m["id"] not in eklenen_idler:
                     bulunan_maclar.append(m)
                     eklenen_idler.add(m["id"])
 
-    # 2. Eğer lig kodu boş döndüyse veya 'all' ise genel bültenden akıllı ara
     if not bulunan_maclar:
-        url_all = f"{ESPN_BASE}all/scoreboard?dates={tarih_araligi}"
+        url_all = f"{ESPN_BASE}all/scoreboard?dates={tarih_str}"
         res_all = requests.get(url_all, timeout=12)
         if res_all.status_code == 200:
             for m in res_all.json().get("events", []):
-                mac_utc = datetime.strptime(m["date"][:16], "%Y-%m-%dT%H:%M")
-                mac_tr = mac_utc + timedelta(hours=3)
-                if mac_tr.strftime("%Y%m%d") == tarih_str and m["id"] not in eklenen_idler:
-                    metin = (m.get("league", {}).get("name", "") + " " + m.get("league", {}).get("slug", "") + " " + m.get("name", "")).lower()
+                if m["id"] not in eklenen_idler:
+                    metin = str(m).lower()
                     if any(k in metin for k in anahtar_kelimeler):
                         bulunan_maclar.append(m)
                         eklenen_idler.add(m["id"])
