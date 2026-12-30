@@ -1,8 +1,9 @@
 import streamlit as st
+import pandas as pd
 from datetime import datetime
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
-st.set_page_config(page_title="AI Canlı Baskı Radarı", page_icon="📡", layout="wide")
+st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
 
 if "giris_yapildi" not in st.session_state:
     st.session_state["giris_yapildi"] = False
@@ -18,95 +19,102 @@ if not st.session_state["giris_yapildi"]:
             st.error("❌ Hatalı şifre!")
     st.stop()
 
+# --- FUTXG MODERN AYDINLIK VE RENKLİ KART TASARIMI (CSS) ---
 st.markdown("""
 <style>
-    .stApp { background-color: #0b0f17; color: #e2e8f0; }
-    .radar-kart {
-        background-color: #131924;
-        border-radius: 14px;
-        padding: 18px;
-        margin-bottom: 16px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    .stApp { background-color: #f4f7fb; color: #1e293b; }
+    .ana-kart {
+        background-color: #ffffff;
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        margin-bottom: 20px;
+        border: 1px solid #e2e8f0;
     }
-    .baski-bar-arkaplan {
-        width: 100%;
-        height: 10px;
-        background-color: #242f42;
-        border-radius: 6px;
-        overflow: hidden;
-        display: flex;
-        margin: 10px 0;
+    .tahmin-kutu {
+        border-radius: 12px;
+        padding: 16px 10px;
+        text-align: center;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 18px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+        margin-bottom: 6px;
     }
-    .sinyal-kutu {
-        background-color: #1b2332;
-        padding: 10px 14px;
-        border-radius: 8px;
-        font-size: 14px;
-        margin-top: 8px;
-        font-weight: 500;
-    }
-    .gol-rozet {
-        background-color: rgba(255, 59, 92, 0.15);
-        border: 1px solid #ff3b5c;
-        color: #ff6b84;
-        padding: 4px 10px;
-        border-radius: 20px;
+    .tahmin-alt {
+        text-align: center;
+        color: #64748b;
         font-size: 12px;
-        font-weight: bold;
+        font-weight: 600;
+        margin-bottom: 14px;
+    }
+    .skor-hap {
+        display: inline-block;
+        background-color: #f1f5f9;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 15px;
+        padding: 6px 14px;
+        border-radius: 8px;
+        margin: 0 4px;
+        border: 1px solid #cbd5e1;
+    }
+    .saat-rozet {
+        background-color: #e0f2fe;
+        color: #0284c7;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 4px 12px;
+        border-radius: 12px;
+        display: inline-block;
+        margin-bottom: 6px;
     }
 </style>
 """, unsafe_allow_html=True)
 
-def baski_karti_ciz(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet):
+def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk):
+    with col:
+        st.markdown(f"""
+        <div class="tahmin-kutu" style="background: {arka_renk};">
+            {baslik} <span style="font-size:14px; opacity:0.9;">(%{yuzde:.0f})</span>
+        </div>
+        <div class="tahmin-alt">{alt_etiket}</div>
+        """, unsafe_allow_html=True)
+
+def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet):
     ev_baskin = ev_yuzde >= dep_yuzde
-    cerceve_renk = "#00ff88" if ev_baskin else "#ff3b5c"
+    cerceve = "#10b981" if ev_baskin else "#ef4444"
     baskin_takim = ev_ad if ev_baskin else dep_ad
-    baskin_yuzde = ev_yuzde if ev_baskin else dep_yuzde
+    mesaj = f"⚽ <b>{baskin_takim}</b> ceza sahasına ağır baskı kurdu, <b>gol an meselesi!</b>" if max(ev_yuzde, dep_yuzde) >= 62 else f"⏳ Oyun dengeli ilerliyor, <b>{baskin_takim}</b> hafif üstün."
 
-    if baskin_yuzde >= 62:
-        sinyal_mesaj = f"⚽ <b>{baskin_takim}</b> ceza sahasına ağır baskı kurdu, <b>gol an meselesi!</b>"
-    else:
-        sinyal_mesaj = f"⏳ Maç dengeli ilerliyor, <b>{baskin_takim}</b> hafif üstünlük kurmuş durumda."
-
-    html_kod = f"""
-    <div class="radar-kart" style="border: 1.5px solid {cerceve_renk};">
+    st.markdown(f"""
+    <div class="ana-kart" style="border-left: 6px solid {cerceve};">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <div>
-                <span style="color:#ff6b84; font-weight:bold;">● {dk_metin}</span>
-                <span style="color:#94a3b8; margin-left:12px; font-size:14px;">{lig_ad}</span>
-            </div>
-            <span class="gol-rozet">🔥 %{gol_beklenti:.0f} GOL BEKLENTİSİ</span>
+            <span style="color:#ef4444; font-weight:800;">● {dk_metin} &nbsp;|&nbsp; <span style="color:#64748b;">{lig_ad}</span></span>
+            <span style="background:#fee2e2; color:#dc2626; padding:4px 12px; border-radius:20px; font-weight:800; font-size:12px;">🔥 %{gol_beklenti:.0f} GOL BEKLENTİSİ</span>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0;">
-            <div style="font-size:17px; font-weight:bold; line-height:1.6;">
-                🏠 {ev_ad}<br>✈️ {dep_ad}
-            </div>
-            <div style="background:#1e2636; padding:8px 16px; border-radius:10px; font-size:20px; font-weight:bold;">
-                {skor_metin}
-            </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0;">
+            <div style="font-size:16px; font-weight:700; color:#0f172a;">🏠 {ev_ad} &nbsp;vs&nbsp; ✈️ {dep_ad}</div>
+            <div style="background:#0f172a; color:#fff; padding:6px 14px; border-radius:8px; font-weight:800; font-size:18px;">{skor_metin}</div>
         </div>
-        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px;">
-            <span style="color:#00ff88;">Ev %{ev_yuzde:.0f}</span>
-            <span style="color:#ff3b5c;">%{dep_yuzde:.0f} Dep</span>
+        <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14px; margin-top:8px;">
+            <span style="color:#10b981;">Ev %{ev_yuzde:.0f}</span>
+            <span style="color:#ef4444;">%{dep_yuzde:.0f} Dep</span>
         </div>
-        <div class="baski-bar-arkaplan">
-            <div style="width:{ev_yuzde}%; background-color:#00ff88;"></div>
-            <div style="width:{dep_yuzde}%; background-color:#ff3b5c;"></div>
+        <div style="width:100%; height:10px; background:#e2e8f0; border-radius:6px; overflow:hidden; display:flex; margin:6px 0;">
+            <div style="width:{ev_yuzde}%; background:#10b981;"></div>
+            <div style="width:{dep_yuzde}%; background:#ef4444;"></div>
         </div>
-        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">
-            {ev_ozet} &nbsp;|&nbsp; {dep_ozet}
-        </div>
-        <div class="sinyal-kutu" style="border-left: 4px solid {cerceve_renk};">
-            {sinyal_mesaj}
-        </div>
+        <div style="font-size:12px; color:#64748b; margin-top:6px;">{ev_ozet} &nbsp;|&nbsp; {dep_ozet} &nbsp;—&nbsp; {mesaj}</div>
     </div>
-    """
-    st.markdown(html_kod, unsafe_allow_html=True)
-st.title("📡 AI Canlı Baskı Radarı & Maç Analiz")
-sekme1, sekme2 = st.tabs(["🎯 Tek Maç Analizi", "📡 AI Canlı Baskı Radarı"])
+    """, unsafe_allow_html=True)
+st.markdown("## ⚽ **FutXG** — Yapay Zeka Maç Analiz & Canlı Baskı Radarı")
+sekme1, sekme2 = st.tabs(["📊 Maç Analizi", "📡 AI Canlı Baskı Radarı"])
 
 with sekme1:
-    secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
+    c_tarih, c_mac = st.columns([1, 3])
+    with c_tarih:
+        secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
     tarih_str = secilen_tarih.strftime("%Y%m%d")
 
     with st.spinner("Günün tüm maçları saat sırasına göre yükleniyor..."):
@@ -120,17 +128,18 @@ with sekme1:
             _, saat_tr, _ = tr_tarih_saat_bul(m)
             durum_kod = m["status"]["type"]["state"]
             if durum_kod == "pre":
-                durum_etiket = f"🕒 {saat_tr}"
+                d_etiket = f"🕒 {saat_tr}"
             elif durum_kod == "in":
-                durum_etiket = f"🔴 CANLI ({m['status']['type']['shortDetail']})"
+                d_etiket = f"🔴 CANLI {m['status']['type']['shortDetail']}"
             else:
-                durum_etiket = f"✅ Bitti ({saat_tr})"
+                d_etiket = f"✅ Bitti ({saat_tr})"
 
             l_ad = m.get("league", {}).get("name", "")
-            etiket = f"[{durum_etiket}] {m['name']}  ({l_ad})" if l_ad else f"[{durum_etiket}] {m['name']}"
+            etiket = f"[{d_etiket}] {m['name']} ({l_ad})" if l_ad else f"[{d_etiket}] {m['name']}"
             secenekler[etiket] = m
 
-        secim = st.selectbox(f"⚽ Maç Seçin (Toplam {len(maclar)} Maç - Saate Göre Sıralı):", list(secenekler.keys()))
+        with c_mac:
+            secim = st.selectbox(f"⚽ Maç Seçin ({len(maclar)} Maç - Saate Göre Sıralı):", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
@@ -147,43 +156,82 @@ with sekme1:
 
         sonuc = gercek_veri_ve_analiz(mac)
 
-        st.caption(f"📅 {secilen_tarih.strftime('%d.%m.%Y')} | 🕒 Başlama Saati (TSİ): {mac_saat} | {sonuc['kaynak']}")
-        c1, c2 = st.columns(2)
-        c1.info(f"🏠 **{ev}** | {sonuc['ev_form']} | xG: **{sonuc['ev_xg']:.2f}**")
-        c2.info(f"✈️ **{dep}** | {sonuc['dep_form']} | xG: **{sonuc['dep_xg']:.2f}**")
+        # --- FUTXG ÜST MAÇ BAŞLIK VE SKOR TAHMİNİ KARTI ---
+        st.markdown(f"""
+        <div class="ana-kart">
+            <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:12px;">
+                🏆 {lig_baslik} &nbsp;•&nbsp; {sonuc['kaynak']}
+            </div>
+            <div style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; text-align:center;">
+                <div style="flex:1; min-width:140px;">
+                    <img src="{sonuc['ev_logo']}" width="68" style="margin-bottom:8px;"><br>
+                    <span style="font-size:20px; font-weight:800; color:#0f172a;">{ev}</span><br>
+                    <span style="font-size:12px; color:#64748b;">{sonuc['ev_form']} | xG: <b>{sonuc['ev_xg']:.2f}</b></span>
+                </div>
+                <div style="flex:1; min-width:180px; margin:12px 0;">
+                    <div class="saat-rozet">🕒 {mac_saat} (TSİ)</div><br>
+                    <div style="font-size:11px; color:#94a3b8; font-weight:700; letter-spacing:1px; margin:6px 0;">SKOR TAHMİNİ</div>
+                    <div>
+                        <span class="skor-hap">{sonuc['top3_skor'][0]}</span>
+                        <span class="skor-hap">{sonuc['top3_skor'][1]}</span>
+                        <span class="skor-hap">{sonuc['top3_skor'][2]}</span>
+                    </div>
+                </div>
+                <div style="flex:1; min-width:140px;">
+                    <img src="{sonuc['dep_logo']}" width="68" style="margin-bottom:8px;"><br>
+                    <span style="font-size:20px; font-weight:800; color:#0f172a;">{dep}</span><br>
+                    <span style="font-size:12px; color:#64748b;">{sonuc['dep_form']} | xG: <b>{sonuc['dep_xg']:.2f}</b></span>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
-        st.subheader("⚡ Canlı Baskı Durumu")
+        # --- FUTXG 2 SIRA X 4 RENKLİ TAHMİN KARTLARI ---
+        ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
+        en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
+
+        r1c1, r1c2, r1c3, r1c4 = st.columns(4)
+        renkli_kutu_ciz(r1c1, en_iyi_ms, ms_secenek[en_iyi_ms], "MS 1 X 2", "linear-gradient(135deg, #38bdf8, #0284c7)")
+        renkli_kutu_ciz(r1c2, "İY 0.5 ÜST", sonuc["iy_05_ust"], "İY 0.5 A / Ü", "linear-gradient(135deg, #22c55e, #16a34a)")
+        renkli_kutu_ciz(r1c3, "İY 1.5 ÜST", sonuc["iy_15_ust"], "İY 1.5 A / Ü", "linear-gradient(135deg, #f97316, #ea580c)")
+        renkli_kutu_ciz(r1c4, "KG VAR", sonuc["kg"], "MS Karşılıklı Gol", "linear-gradient(135deg, #ec4899, #db2777)")
+
+        r2c1, r2c2, r2c3, r2c4 = st.columns(4)
+        renkli_kutu_ciz(r2c1, "2Y 0.5 ÜST", sonuc["y2_05_ust"], "2Y 0.5 A / Ü", "linear-gradient(135deg, #991b1b, #7f1d1d)")
+        renkli_kutu_ciz(r2c2, "1.5 ÜST", sonuc["ust15"], "MS 1.5 A / Ü", "linear-gradient(135deg, #8b5cf6, #6d28d9)")
+        renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
+        renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
+
+        # Ek İlk Yarı ve 1/2 - 2/1 Detayları
+        with st.expander("⏱️ Detaylı İlk Yarı (2.5 Üst / KG / Diğer) & 1'den 2 / 2'den 1 Oranları"):
+            d1, d2, d3, d4, d5 = st.columns(5)
+            d1.metric("İY 2.5 ÜST", f"%{sonuc['iy_25_ust']:.1f}")
+            d2.metric("İY KG VAR", f"%{sonuc['iy_kg_var']:.1f}")
+            d3.metric("İY DİĞER (4+)", f"%{sonuc['iy_diger']:.2f}")
+            d4.metric("1'den 2 İhtimali", f"%{sonuc['iht_1_2']:.2f}")
+            d5.metric("2'den 1 İhtimali", f"%{sonuc['iht_2_1']:.2f}")
+
+        # --- FUTXG GOL DAKİKASI YOĞUNLUK GRAFİĞİ ---
+        st.markdown("""
+        <div class="ana-kart">
+            <div style="font-size:18px; font-weight:800; color:#0f172a;">FutXG AI Gol Dakikası</div>
+            <div style="font-size:13px; color:#64748b; margin-bottom:12px;">Takımların dakika aralıklarına göre gol yoğunluğu beklentisi (%)</div>
+        """, unsafe_allow_html=True)
+        grafik_df = pd.DataFrame({
+            ev: sonuc["ev_dk_yogunluk"],
+            dep: sonuc["dep_dk_yogunluk"]
+        }, index=sonuc["dakika_araliklari"])
+        st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        # --- CANLI BASKI DURUMU ---
         if durum in ("in", "post"):
             gol_bek = min(98.0, max(5.0, (sonuc["ev_baski"] + sonuc["dep_baski"]) * 45))
-            baski_karti_ciz(
+            canli_baski_karti(
                 dk_detay, lig_baslik, ev, dep, skor,
                 sonuc["ev_hak"], 100 - sonuc["ev_hak"], gol_bek,
                 sonuc["canli_ozet_ev"], sonuc["canli_ozet_dep"]
             )
-        else:
-            st.info(f"⏳ Maç henüz başlamadı (Başlama Saati: {mac_saat}). Başladığı an Yeşil/Kırmızı canlı baskı kartı burada aktif olacaktır.")
-
-        st.subheader("📊 Maç Sonucu & Genel Gol İhtimalleri")
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("MS 1", f"%{sonuc['ms1']:.1f}")
-        m2.metric("MS 0", f"%{sonuc['ms0']:.1f}")
-        m3.metric("MS 2", f"%{sonuc['ms2']:.1f}")
-        m4.metric("2.5 ÜST", f"%{sonuc['ust25']:.1f}")
-        m5.metric("KG VAR", f"%{sonuc['kg']:.1f}")
-
-        st.subheader("⏱️ İlk Yarı (İY) Tüm Gol & KG Analizleri")
-        iy1, iy2, iy3, iy4, iy5 = st.columns(5)
-        iy1.metric("İY 0.5 ÜST", f"%{sonuc['iy_05_ust']:.1f}")
-        iy2.metric("İY 1.5 ÜST", f"%{sonuc['iy_15_ust']:.1f}")
-        iy3.metric("İY 2.5 ÜST", f"%{sonuc['iy_25_ust']:.1f}")
-        iy4.metric("İY KG VAR", f"%{sonuc['iy_kg_var']:.1f}")
-        iy5.metric("İY DİĞER (4+)", f"%{sonuc['iy_diger']:.2f}")
-
-        st.divider()
-        st.subheader("🔄 Devre Arası Geri Dönüş (1'den 2 / 2'den 1)")
-        g1, g2 = st.columns(2)
-        g1.metric("1'den 2 İhtimali", f"%{sonuc['iht_1_2']:.2f}")
-        g2.metric("2'den 1 İhtimali", f"%{sonuc['iht_2_1']:.2f}")
 
 with sekme2:
     st.subheader("📡 AI Canlı Baskı Radarı (Otomatik Tarama)")
@@ -217,7 +265,7 @@ with sekme2:
                 if ev_h >= 60 or dep_h >= 60:
                     bulunan += 1
                     gol_b = min(98.0, max(5.0, (c_sonuc["ev_baski"] + c_sonuc["dep_baski"]) * 45))
-                    baski_karti_ciz(
+                    canli_baski_karti(
                         c_dk, c_lig, c_ev, c_dep, c_skor,
                         ev_h, dep_h, gol_b,
                         c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"]
