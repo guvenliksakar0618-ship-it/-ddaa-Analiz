@@ -420,30 +420,6 @@ def gercek_veri_ve_analiz(mac):
     iht_1_2 = (np.sum(np.tril(iy_m, -1)) * np.sum(np.triu(y2_m, 2))) * 100
     iht_2_1 = (np.sum(np.triu(iy_m, 1)) * np.sum(np.tril(y2_m, -2))) * 100
 
-    banko_havuzu = [
-        (f"MS 1 ({ev_ad} Kazanır)", ms1, 1.32, f"2026-2027 verilerine göre {ev_ad} ({ev_xg:.2f} xG) net galibiyet favorisi."),
-        (f"MS 2 ({dep_ad} Kazanır)", ms2, 1.32, f"2026-2027 verilerine göre {dep_ad} ({dep_xg:.2f} xG) deplasmanda galibiyete çok yakın."),
-        ("MS 2.5 ÜST", ust25, 1.28, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisi ve açık oyun temposu 3+ gole işaret ediyor."),
-        ("MS 3.5 ÜST", ust35, 1.45, f"Çok yüksek hücum gücü nedeniyle maçta en az 4 gol çıkma potansiyeli yüksek."),
-        (f"Ev Sahibi 1.5 ÜST ({ev_ad})", ev_15_ust, 1.26, f"{ev_ad} kendi sahasında {ev_xg:.2f} gol beklentisiyle en az 2 gol bulabilir."),
-        (f"Ev Sahibi 2.5 ÜST ({ev_ad})", ev_25_ust, 1.42, f"{ev_ad} hücum hattı 2026-2027 ortalamalarıyla 3+ gol sinyali veriyor."),
-        (f"Deplasman 1.5 ÜST ({dep_ad})", dep_15_ust, 1.28, f"{dep_ad} deplasmanda {dep_xg:.2f} xG ile en az 2 gol üretecek güçte."),
-        (f"Deplasman 2.5 ÜST ({dep_ad})", dep_25_ust, 1.45, f"{dep_ad} yüksek skor üretkenliğiyle deplasmanda 3+ gol barajını zorlar."),
-        ("İlk Yarı 1.5 ÜST", iy_15_ust, 1.42, f"H2H ve son 10 maç temposuna göre ilk 45 dakikada en az 2 gol beklentisi öne çıkıyor."),
-        ("İlk Yarı 2.5 ÜST", iy_25_ust, 1.68, f"İlk yarıda erken gollerle sıra dışı bir gol düellosu bekleniyor."),
-        (f"Ev Sahibi İY 0.5 ÜST ({ev_ad})", ev_iy_05_ust, 1.25, f"{ev_ad} ilk yarı baskısıyla soyunma odasına en az 1 golle girmeye yakın."),
-        (f"Ev Sahibi İY 1.5 ÜST ({ev_ad})", ev_iy_15_ust, 1.55, f"{ev_ad} ilk yarıyı en az 2 golle önde kapatabilecek hücum temposuna sahip."),
-        (f"Deplasman İY 0.5 ÜST ({dep_ad})", dep_iy_05_ust, 1.27, f"{dep_ad} ilk yarıda bulacağı kontra ve set hücumlarıyla devre golüne yakın."),
-        (f"Deplasman İY 1.5 ÜST ({dep_ad})", dep_iy_15_ust, 1.58, f"{dep_ad} ilk 45 dakikada 2 gol bulabilecek yüksek verimliliğe sahip."),
-        ("MS 1.5 ÜST", ust15, 0.92, f"Dengeli maç yapısına rağmen toplam {ev_xg + dep_xg:.2f} xG ile en az 2 gol en güvenli liman.")
-    ]
-    en_iyi = max(banko_havuzu, key=lambda x: x[1] * x[2])
-    banko_ad, banko_oran, _, banko_neden = en_iyi
-    dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
-    agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
-    ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
-    dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
-
     h2h_faktoru = 1.0
     if ev_son and dep_son:
         h2h_ort_gol = (ev_son["h2h_ort"] + dep_son["h2h_ort"]) / 2
@@ -461,6 +437,29 @@ def gercek_veri_ve_analiz(mac):
     korner_95_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(10))) * 100
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
+
+    # Dengeli & Çeşitli Yapay Zeka Banko Havuzu (MS tekelini önleyen çok yönlü seçim)
+    banko_havuzu = [
+        (f"MS 1 ({ev_ad} Kazanır)", ms1, 1.05, f"2026-2027 verilerine göre {ev_ad} ({ev_xg:.2f} xG) iç sahada net galibiyet favorisi."),
+        (f"MS 2 ({dep_ad} Kazanır)", ms2, 1.05, f"2026-2027 verilerine göre {dep_ad} ({dep_xg:.2f} xG) deplasmanda galibiyete çok yakın."),
+        ("MS 2.5 ÜST", ust25, 1.32, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisi ve açık oyun temposu 3+ gole işaret ediyor."),
+        ("KG VAR (Karşılıklı Gol)", kg, 1.30, f"Her iki takımın hücum üretkenliği ({ev_xg:.2f} - {dep_xg:.2f} xG) karşılıklı golü öne çıkarıyor."),
+        ("İlk Yarı 0.5 ÜST", iy_05_ust, 1.04, f"İlk 45 dakikada yüksek baskı ve erken gol beklentisi (%{iy_05_ust:.0f}) çok güçlü."),
+        ("İlk Yarı 1.5 ÜST", iy_15_ust, 1.55, f"H2H ve son 10 maç temposuna göre ilk yarıda en az 2 gol beklentisi öne çıkıyor."),
+        (f"Ev Sahibi 1.5 ÜST ({ev_ad})", ev_15_ust, 1.24, f"{ev_ad} kendi sahasında {ev_xg:.2f} gol beklentisiyle en az 2 gol bulabilir."),
+        (f"Deplasman 1.5 ÜST ({dep_ad})", dep_15_ust, 1.26, f"{dep_ad} deplasmanda {dep_xg:.2f} xG ile en az 2 gol üretecek güçte."),
+        (f"Ev Sahibi İY 0.5 ÜST ({ev_ad})", ev_iy_05_ust, 1.22, f"{ev_ad} ilk yarı baskısıyla soyunma odasına en az 1 golle girmeye yakın."),
+        (f"Deplasman İY 0.5 ÜST ({dep_ad})", dep_iy_05_ust, 1.24, f"{dep_ad} ilk yarıda bulacağı kontra ve set hücumlarıyla devre golüne yakın."),
+        ("MS 8.5 Korner ÜST", korner_85_ust, 1.12, f"Kanat hücumları ve {toplam_korner_ort} korner beklentisiyle en az 9 korner öne çıkıyor."),
+        ("MS 9.5 Korner ÜST", korner_95_ust, 1.26, f"Yüksek şut ve baskı temposu nedeniyle maçta 10+ korner beklentisi çok yüksek."),
+        ("MS 1.5 ÜST", ust15, 0.94, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisiyle en az 2 gol en güvenli liman.")
+    ]
+    en_iyi = max(banko_havuzu, key=lambda x: x[1] * x[2])
+    banko_ad, banko_oran, _, banko_neden = en_iyi
+    dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
+    agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
+    ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
+    dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
     dk_metin = str(mac.get("status", {}).get("type", {}).get("shortDetail", "45")).replace("'", "").strip()
     if "İY" in dk_metin or "HT" in dk_metin:
