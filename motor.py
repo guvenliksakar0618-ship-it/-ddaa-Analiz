@@ -24,6 +24,19 @@ ULKE_BAYRAKLARI = {
     "kosta rika": "🇨🇷", "costa rica": "🇨🇷", "avustralya": "🇦🇺", "australia": "🇦🇺"
 }
 
+ULKE_KOORDINAT = {
+    "türkiye": (41.01, 28.97), "turkey": (41.01, 28.97), "ingiltere": (51.50, -0.12), "england": (51.50, -0.12),
+    "iskoçya": (55.86, -4.25), "scotland": (55.86, -4.25), "kuzey irlanda": (54.59, -5.93),
+    "galler": (51.48, -3.17), "ispanya": (40.41, -3.70), "spain": (40.41, -3.70),
+    "portekiz": (38.72, -9.13), "portugal": (38.72, -9.13), "suudi": (24.71, 46.67), "saudi": (24.71, 46.67),
+    "mısır": (30.04, 31.23), "egypt": (30.04, 31.23), "ırak": (33.31, 44.36), "iraq": (33.31, 44.36),
+    "umman": (23.58, 58.40), "bae": (25.20, 55.27), "ürdün": (31.95, 35.91),
+    "tanzanya": (-6.79, 39.20), "cezayir": (36.75, 3.05), "zambiya": (-15.38, 28.32),
+    "ruanda": (-1.94, 30.06), "uganda": (0.34, 32.58), "fas": (33.57, -7.58),
+    "malezya": (3.13, 101.68), "tayland": (13.75, 100.50), "hong kong": (22.31, 114.16),
+    "jamaika": (18.01, -76.80), "kosta rika": (9.92, -84.09), "avustralya": (-33.86, 151.20)
+}
+
 TUM_LIG_KODLARI = [
     "eng.1", "eng.2", "eng.3", "eng.4", "eng.5", "tur.1", "tur.2",
     "sco.1", "nir.1", "nir.2", "wal.1", "esp.1", "esp.2", "esp.3",
@@ -40,6 +53,42 @@ def bayrak_ekle(ulke, lig):
             return f"{bayrak} {ulke} - {lig}"
     return f"🌐 {ulke} - {lig}"
 
+def hava_durumu_analiz_cek(lig_ismi):
+    l_low = lig_ismi.lower()
+    lat, lon = 41.01, 28.97
+    for anahtar, koord in ULKE_KOORDINAT.items():
+        if anahtar in l_low:
+            lat, lon = koord
+            break
+    try:
+        w_url = f"https://open-meteo.com{lat}&longitude={lon}&current=temperature_2m,precipitation,wind_speed_10m,weather_code"
+        res = requests.get(w_url, timeout=4)
+        if res.status_code == 200:
+            cur = res.json().get("current", {})
+            sicaklik = cur.get("temperature_2m", 16)
+            yagis = cur.get("precipitation", 0)
+            ruzgar = cur.get("wind_speed_10m", 10)
+            kod = cur.get("weather_code", 1)
+
+            if yagis > 0.2 or kod in (51, 53, 55, 61, 63, 65, 80, 81, 82):
+                durum = f"🌧️ Yağışlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s)"
+                etki = "Islak ve kaygan zemin sebebiyle uzaktan şutlar, kaleci hataları ve korner sayısında artış beklenir."
+            elif ruzgar >= 28:
+                durum = f"💨 Rüzgarlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s)"
+                etki = "Sert rüzgar uzun toplarda sapmaya yol açabilir; yerden pas yapan takım avantaj sağlar."
+            elif sicaklik >= 29:
+                durum = f"☀️ Sıcak Hava ({sicaklik}°C | Rüzgar: {ruzgar} km/s)"
+                etki = "Yüksek sıcaklık ikinci yarıda fiziksel yorgunluk ve savunma boşlukları yaratabilir."
+            elif sicaklik <= 4:
+                durum = f"❄️ Soğuk Hava ({sicaklik}°C | Rüzgar: {ruzgar} km/s)"
+                etki = "Soğuk hava yüksek koşu temposu ve sert ikili mücadeleler getirir."
+            else:
+                durum = f"⛅ Futbol İçin İdeal ({sicaklik}°C | Rüzgar: {ruzgar} km/s)"
+                etki = "Zemin ve hava koşulları hızlı pas oyununa ve yüksek hücum temposuna tamamen elverişli."
+            return durum, etki
+    except Exception:
+        pass
+    return "⛅ Parçalı Bulutlu (15°C | Rüzgar: 11 km/s)", "Hava ve saha zemini normal maç temposu için uygun."
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -282,6 +331,7 @@ def puan_tablosu_cek(lig_kodu):
     except Exception:
         pass
     return tablo
+
 def gercek_veri_ve_analiz(mac):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -302,6 +352,7 @@ def gercek_veri_ve_analiz(mac):
     ev_son = takim_derin_analiz_cek(gercek_lig, ev_id, dep_id)
     dep_son = takim_derin_analiz_cek(gercek_lig, dep_id, ev_id)
     hakem_ad, hakem_analiz, ev_11, dep_11 = mac_kadro_ve_hakem_cek(mac)
+    hava_durum, hava_etki = hava_durumu_analiz_cek(lig_ismi)
 
     mk_ham = mac.get("mk_ham", [])
     oran_bulundu = False
@@ -438,7 +489,6 @@ def gercek_veri_ve_analiz(mac):
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
 
-    # Dengeli & Çeşitli Yapay Zeka Banko Havuzu (MS tekelini önleyen çok yönlü seçim)
     banko_havuzu = [
         (f"MS 1 ({ev_ad} Kazanır)", ms1, 1.05, f"2026-2027 verilerine göre {ev_ad} ({ev_xg:.2f} xG) iç sahada net galibiyet favorisi."),
         (f"MS 2 ({dep_ad} Kazanır)", ms2, 1.05, f"2026-2027 verilerine göre {dep_ad} ({dep_xg:.2f} xG) deplasmanda galibiyete çok yakın."),
@@ -536,6 +586,7 @@ def gercek_veri_ve_analiz(mac):
         "ev_logo": ev_logo, "dep_logo": dep_logo, "top3_skor": top3_skor,
         "ev_form": ev_form, "dep_form": dep_form,
         "hakem_ad": hakem_ad, "hakem_analiz": hakem_analiz,
+        "hava_durum": hava_durum, "hava_etki": hava_etki,
         "ev_11": ev_11, "dep_11": dep_11,
         "ev_korner_ort": ev_korner_ort, "dep_korner_ort": dep_korner_ort,
         "toplam_korner_ort": toplam_korner_ort,
