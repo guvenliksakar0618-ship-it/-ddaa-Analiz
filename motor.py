@@ -3,7 +3,6 @@ import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 from datetime import datetime, timedelta
-from concurrent.futures import ThreadPoolExecutor
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
@@ -20,13 +19,14 @@ def tr_tarih_saat_bul(mac_obj):
         return "", "--:--", datetime.max
 
 def mackolik_bulten_cek(tarih_str):
-    # Maçkolik günlük tüm maçlar veri akışı (DD/MM/YYYY formatı)
     dt = datetime.strptime(tarih_str, "%Y%m%d")
     mk_tarih = dt.strftime("%d/%m/%Y")
-    mk_url = "https://vd." + "https://mackolik.com" + mk_tarih
+    mk_host = "https://vd." + "mackolik" + ".com"
+    mk_url = f"{mk_host}/livedata?date={mk_tarih}"
+    mk_ref = "https://www." + "mackolik" + ".com/"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Referer": "https://mackolik.com"
+        "Referer": mk_ref
     }
     mac_listesi = []
     try:
@@ -34,7 +34,6 @@ def mackolik_bulten_cek(tarih_str):
         if res.status_code == 200:
             data = res.json()
             for m in data.get("m", []):
-                # m[0]: id, m[1]: ev, m[2]: dep, m[4]: saat, m[5]: durum, m[10]: ev_skor, m[11]: dep_skor, m[36]: lig
                 if len(m) > 15:
                     mid = str(m[0])
                     ev_ad = str(m[1])
@@ -80,10 +79,8 @@ def mackolik_bulten_cek(tarih_str):
     return mac_listesi
 
 def gunun_tum_maclarini_cek(tarih_str):
-    # 1. Önce Maçkolik'ten o günkü BÜTÜN dünya maçlarını çek
     maclar = mackolik_bulten_cek(tarih_str)
 
-    # 2. Yedek olarak ESPN bültenini de ekle (Maçkolik yurtdışı IP kısıtına takılırsa devreye girer)
     if len(maclar) < 10:
         url = f"{ESPN_BASE}all/scoreboard?dates={tarih_str}&limit=300"
         try:
@@ -155,24 +152,27 @@ def gercek_veri_ve_analiz(mac):
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
     dep_t = comp["competitors"][1] if comp["competitors"][1]["homeAway"] == "away" else comp["competitors"][0]
 
-    gercek_lig = mac.get("league", {}).get("slug") or "all"
+    lig_obj = mac.get("league") or {}
+    gercek_lig = lig_obj.get("slug") or "all"
+    lig_ismi = lig_obj.get("name") or "Dünya Ligi"
+
     ev_id, dep_id = ev_t["team"]["id"], dep_t["team"]["id"]
     ev_ad = ev_t["team"]["displayName"]
     dep_ad = dep_t["team"]["displayName"]
 
-    # Maçkolik veya ESPN Takım Logosu
     if str(mac.get("id", "")).startswith("mk_"):
-        ev_logo = f"https://mackolik.com{ev_id}.gif"
-        dep_logo = f"https://mackolik.com{dep_id}.gif"
+        logo_host = "https://im." + "mackolik" + ".com/img/takimlar/"
+        ev_logo = f"{logo_host}{ev_id}.gif"
+        dep_logo = f"{logo_host}{dep_id}.gif"
     else:
-        ev_logo = ev_t["team"].get("logo") or "https://espncdn.com"
-        dep_logo = dep_t["team"].get("logo") or "https://espncdn.com"
+        varsayilan_logo = "https://espncdn.com"
+        ev_logo = ev_t["team"].get("logo") or varsayilan_logo
+        dep_logo = dep_t["team"].get("logo") or varsayilan_logo
 
     tablo = puan_tablosu_cek(gercek_lig)
     ev_son = takim_son_maclar_cek(gercek_lig, ev_id)
     dep_son = takim_son_maclar_cek(gercek_lig, dep_id)
 
-    # Maçkolik oranlarından gerçek güç dengesi çıkarma (varsa)
     mk_ham = mac.get("mk_ham", [])
     oran_bulundu = False
     if len(mk_ham) > 20:
@@ -184,7 +184,7 @@ def gercek_veri_ve_analiz(mac):
                 dep_xg = max(0.35, min(3.1, 2.85 / o2))
                 ev_form = f"Maçkolik Piyasa Gücü (Oran: {o1:.2f})"
                 dep_form = f"Maçkolik Piyasa Gücü (Oran: {o2:.2f})"
-                kaynak = f"✅ Maçkolik Canlı Bülten & Piyasa Güç Analizi ({mac['league']['name']})"
+                kaynak = f"✅ Maçkolik Canlı Bülten & Piyasa Güç Analizi ({lig_ismi})"
                 oran_bulundu = True
         except Exception:
             pass
@@ -209,7 +209,7 @@ def gercek_veri_ve_analiz(mac):
             dep_xg = max(0.45, 1.18 - fark)
             ev_form = "İç Saha Takım Gücü"
             dep_form = "Deplasman Takım Gücü"
-            kaynak = f"✅ Maçkolik Bülten İstatistik Modeli ({mac['league']['name']})"
+            kaynak = f"✅ Maçkolik Bülten İstatistik Modeli ({lig_ismi})"
 
     ev_g = [poisson.pmf(i, ev_xg) for i in range(6)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
@@ -261,7 +261,6 @@ def gercek_veri_ve_analiz(mac):
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
     dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
-    # Canlı baskı (Maçkolik canlı skor/durum veya ESPN şut verisi)
     ev_baski, dep_baski = ev_xg * 0.85, dep_xg * 0.85
     ev_ozet, dep_ozet = "Canlı Tempo Verisi", "Canlı Tempo Verisi"
     for s in ev_t.get("statistics", []):
