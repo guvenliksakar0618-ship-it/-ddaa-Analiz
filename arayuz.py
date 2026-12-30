@@ -19,7 +19,6 @@ if not st.session_state["giris_yapildi"]:
             st.error("❌ Hatalı şifre!")
     st.stop()
 
-# --- FUTXG MODERN AYDINLIK VE RENKLİ KART TASARIMI (CSS) ---
 st.markdown("""
 <style>
     .stApp { background-color: #f4f7fb; color: #1e293b; }
@@ -28,8 +27,21 @@ st.markdown("""
         border-radius: 18px;
         padding: 24px;
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-        margin-bottom: 20px;
+        margin-bottom: 18px;
         border: 1px solid #e2e8f0;
+    }
+    .banko-kart {
+        background: linear-gradient(135deg, #064e3b, #047857);
+        border-radius: 16px;
+        padding: 18px 24px;
+        color: #ffffff;
+        margin-bottom: 20px;
+        box-shadow: 0 8px 20px rgba(4, 120, 87, 0.25);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        border: 2px solid #34d399;
     }
     .tahmin-kutu {
         border-radius: 12px;
@@ -186,6 +198,21 @@ with sekme1:
         </div>
         """, unsafe_allow_html=True)
 
+        # --- ÖZEL BANKO TERCİH VURGU KARTI ---
+        st.markdown(f"""
+        <div class="banko-kart">
+            <div>
+                <div style="font-size:12px; font-weight:800; letter-spacing:1.2px; color:#a7f3d0; text-transform:uppercase;">💎 YAPAY ZEKA BANKO TERCİH</div>
+                <div style="font-size:24px; font-weight:900; margin:4px 0;">{sonuc['banko_ad']}</div>
+                <div style="font-size:13px; color:#d1fae5;">{sonuc['banko_neden']}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.15); padding:10px 20px; border-radius:12px; text-align:center; border:1px solid rgba(255,255,255,0.3);">
+                <div style="font-size:11px; color:#a7f3d0; font-weight:700;">GÜVEN ORANI</div>
+                <div style="font-size:26px; font-weight:900; color:#ffffff;">%{sonuc['banko_oran']:.1f}</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
         # --- FUTXG 2 SIRA X 4 RENKLİ TAHMİN KARTLARI ---
         ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
         en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
@@ -202,7 +229,6 @@ with sekme1:
         renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
         renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
 
-        # Ek İlk Yarı ve 1/2 - 2/1 Detayları
         with st.expander("⏱️ Detaylı İlk Yarı (2.5 Üst / KG / Diğer) & 1'den 2 / 2'den 1 Oranları"):
             d1, d2, d3, d4, d5 = st.columns(5)
             d1.metric("İY 2.5 ÜST", f"%{sonuc['iy_25_ust']:.1f}")
@@ -211,7 +237,6 @@ with sekme1:
             d4.metric("1'den 2 İhtimali", f"%{sonuc['iht_1_2']:.2f}")
             d5.metric("2'den 1 İhtimali", f"%{sonuc['iht_2_1']:.2f}")
 
-        # --- FUTXG GOL DAKİKASI YOĞUNLUK GRAFİĞİ ---
         st.markdown("""
         <div class="ana-kart">
             <div style="font-size:18px; font-weight:800; color:#0f172a;">FutXG AI Gol Dakikası</div>
@@ -224,7 +249,6 @@ with sekme1:
         st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
         st.markdown("</div>", unsafe_allow_html=True)
 
-        # --- CANLI BASKI DURUMU ---
         if durum in ("in", "post"):
             gol_bek = min(98.0, max(5.0, (sonuc["ev_baski"] + sonuc["dep_baski"]) * 45))
             canli_baski_karti(
