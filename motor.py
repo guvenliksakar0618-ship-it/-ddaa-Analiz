@@ -25,12 +25,12 @@ ULKE_BAYRAKLARI = {
 }
 
 TUM_LIG_KODLARI = [
-    "all", "tur.1", "tur.2", "eng.1", "eng.2", "eng.3", "eng.4", "eng.5",
+    "eng.1", "eng.2", "eng.3", "eng.4", "eng.5", "tur.1", "tur.2",
     "sco.1", "nir.1", "nir.2", "wal.1", "esp.1", "esp.2", "esp.3",
     "por.1", "por.2", "por.cup", "ksa.1", "ksa.2", "egy.1", "egy.2", "egy.cup",
     "irq.1", "oma.1", "uae.1", "jor.1", "tan.1", "alg.1", "alg.2",
     "zam.1", "rwa.1", "uga.1", "mar.1", "mys.1", "tha.1", "hkg.1",
-    "jam.1", "crc.1", "aus.1", "aus.w.1"
+    "jam.1", "crc.1", "aus.1", "aus.w.1", "all"
 ]
 
 def bayrak_ekle(ulke, lig):
@@ -134,8 +134,8 @@ def mackolik_bulten_cek(tarih_str):
     return mac_listesi
 
 def tek_espn_cek(param):
-    kod, tarih_str = param
-    url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
+    kod, gun = param
+    url = f"{ESPN_BASE}{kod}/scoreboard?dates={gun}&limit=300"
     try:
         res = requests.get(url, timeout=8)
         if res.status_code == 200:
@@ -149,15 +149,30 @@ def gunun_tum_maclarini_cek(tarih_str):
     eklenen = {x["id"] for x in maclar}
     mevcut_isimler = {x["name"].lower() for x in maclar}
 
-    gorevler = [(kod, tarih_str) for kod in TUM_LIG_KODLARI]
+    sec_dt = datetime.strptime(tarih_str, "%Y%m%d")
+    ertesi_gun = (sec_dt + timedelta(days=1)).strftime("%Y%m%d")
+
+    gorevler = []
+    for kod in TUM_LIG_KODLARI:
+        gorevler.append((kod, tarih_str))
+        if kod in ("eng.1", "eng.2", "esp.1", "ita.1", "ger.1", "fra.1", "por.1"):
+            gorevler.append((kod, ertesi_gun))
+
     with ThreadPoolExecutor(max_workers=15) as havuz:
         for kod, events in havuz.map(tek_espn_cek, gorevler):
             for m in events:
+                tr_g, _, _ = tr_tarih_saat_bul(m)
+                if tr_g != tarih_str:
+                    continue
                 m_ad = m.get("name", "").lower()
                 if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
                     eklenen.add(m.get("id"))
                     mevcut_isimler.add(m_ad)
-                    if "league" not in m or not m["league"].get("name"):
+                    if kod == "eng.1":
+                        m["league"] = {"name": "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig", "slug": "eng.1"}
+                    elif kod == "eng.2":
+                        m["league"] = {"name": "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship", "slug": "eng.2"}
+                    elif "league" not in m or not m["league"].get("name"):
                         m["league"] = {"name": f"🌐 {kod.upper()}", "slug": kod}
                     maclar.append(m)
 
