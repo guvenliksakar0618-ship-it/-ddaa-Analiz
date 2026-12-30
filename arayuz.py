@@ -167,14 +167,17 @@ with sekme1:
 
         sonuc = gercek_veri_ve_analiz(mac)
 
+        ev_harf = "".join([k[0] for k in ev.split()[:2]]).upper() if ev else "EV"
+        dep_harf = "".join([k[0] for k in dep.split()[:2]]).upper() if dep else "DP"
+
         st.markdown(f"""
         <div class="ana-kart">
-            <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:12px;">
+            <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:14px;">
                 🏆 {lig_baslik} • {sonuc['kaynak']}
             </div>
             <div style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; text-align:center;">
                 <div style="flex:1; min-width:140px;">
-                    <img src="{sonuc['ev_logo']}" width="68" style="margin-bottom:8px;"><br>
+                    <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #0284c7, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900; border:3px solid #bae6fd;">{ev_harf}</div>
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{ev}</span><br>
                     <span style="font-size:12px; color:#64748b;">{sonuc['ev_form']} | xG: <b>{sonuc['ev_xg']:.2f}</b></span>
                 </div>
@@ -188,7 +191,7 @@ with sekme1:
                     </div>
                 </div>
                 <div style="flex:1; min-width:140px;">
-                    <img src="{sonuc['dep_logo']}" width="68" style="margin-bottom:8px;"><br>
+                    <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #dc2626, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900; border:3px solid #fecaca;">{dep_harf}</div>
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{dep}</span><br>
                     <span style="font-size:12px; color:#64748b;">{sonuc['dep_form']} | xG: <b>{sonuc['dep_xg']:.2f}</b></span>
                 </div>
@@ -284,4 +287,5 @@ with sekme3:
                 </div>
             </div>
             """, unsafe_allow_html=True)
+
 
