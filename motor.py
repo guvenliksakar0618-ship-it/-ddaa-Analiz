@@ -3,9 +3,19 @@ import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
+
+EKSTRA_LIGLER = [
+    "all", "tur.1", "eng.1", "eng.2", "eng.3", "eng.4", "eng.5",
+    "por.1", "por.2", "esp.1", "ita.1", "ger.1", "fra.1",
+    "ned.1", "bel.1", "sco.1", "nir.1", "wal.1", "ksa.1",
+    "egy.1", "uae.1", "alg.1", "mar.1", "aus.1", "aus.w.1",
+    "tha.1", "jam.1", "bra.1", "arg.1", "usa.1", "fifa.friendly.u20",
+    "uefa.champions", "uefa.europa", "uefa.europa.conf"
+]
 
 def tr_tarih_saat_bul(mac_obj):
     try:
@@ -16,6 +26,15 @@ def tr_tarih_saat_bul(mac_obj):
     except Exception:
         return "", "--:--", datetime.max
 
+def tek_url_cek(url):
+    try:
+        res = requests.get(url, timeout=10)
+        if res.status_code == 200:
+            return res.json().get("events", [])
+    except Exception:
+        pass
+    return []
+
 def gunun_tum_maclarini_cek(tarih_str):
     secilen_dt = datetime.strptime(tarih_str, "%Y%m%d")
     gunler = [
@@ -24,14 +43,19 @@ def gunun_tum_maclarini_cek(tarih_str):
         (secilen_dt + timedelta(days=1)).strftime("%Y%m%d")
     ]
 
+    urller = []
+    for g in gunler:
+        for lig in EKSTRA_LIGLER:
+            limit_ek = "&limit=300" if lig == "all" else ""
+            urller.append(f"{ESPN_BASE}{lig}/scoreboard?dates={g}{limit_ek}")
+
     bulunan_maclar = []
     eklenen_idler = set()
 
-    for g in gunler:
-        url = f"{ESPN_BASE}all/scoreboard?dates={g}"
-        res = requests.get(url, timeout=12)
-        if res.status_code == 200:
-            for m in res.json().get("events", []):
+    with ThreadPoolExecutor(max_workers=15) as havuz:
+        sonuclar = havuz.map(tek_url_cek, urller)
+        for liste in sonuclar:
+            for m in liste:
                 mid = m.get("id")
                 if mid and mid not in eklenen_idler:
                     tr_gun, _, _ = tr_tarih_saat_bul(m)
@@ -87,7 +111,6 @@ def puan_tablosu_cek(lig_kodu):
                     "ye_ort": stats.get("pointsAgainst", 0) / oynanan
                 }
     return tablo
-
 def gercek_veri_ve_analiz(mac):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -167,7 +190,6 @@ def gercek_veri_ve_analiz(mac):
     iht_1_2 = (np.sum(np.tril(iy_m, -1)) * np.sum(np.triu(y2_m, 2))) * 100
     iht_2_1 = (np.sum(np.triu(iy_m, 1)) * np.sum(np.tril(y2_m, -2))) * 100
 
-    # --- BANKO TERCİH ALGORİTMASI (EN YÜKSEK OLASILIKLI SEÇENEK) ---
     banko_havuzu = [
         ("MS 1 (Ev Sahibi Kazanır)", ms1, f"{ev_ad} hücum ve saha avantajıyla öne çıkıyor."),
         ("MS 2 (Deplasman Kazanır)", ms2, f"{dep_ad} form ve gol beklentisiyle üstün."),
@@ -179,7 +201,6 @@ def gercek_veri_ve_analiz(mac):
         ("İY 0.5 ÜST", iy_05_ust, f"İlk yarıda erken baskı ile en az 1 gol çıkma ihtimali çok güçlü."),
         ("KG VAR (Karşılıklı Gol)", kg, f"Her iki takımın da gol bulma potansiyeli dengeli ve yüksek.")
     ]
-    # En yüksek yüzdeli seçeneği bul
     en_iyi_banko = max(banko_havuzu, key=lambda x: x[1])
     banko_ad, banko_oran, banko_neden = en_iyi_banko
 
