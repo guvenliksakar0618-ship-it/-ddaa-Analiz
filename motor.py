@@ -74,7 +74,12 @@ def mackolik_bulten_cek(tarih_str):
                         if len(lig_bilgi) > 3:
                             ulke = str(lig_bilgi[1])
                             lig = str(lig_bilgi[3])
-                            lig_ad = f"🇭🇰 {ulke} - {lig}" if "hong kong" in ulke.lower() else f"{ulke} - {lig}"
+                            if "tayland" in ulke.lower() or "thailand" in ulke.lower():
+                                lig_ad = f"🇹🇭 {ulke} - {lig}"
+                            elif "hong kong" in ulke.lower():
+                                lig_ad = f"🇭🇰 {ulke} - {lig}"
+                            else:
+                                lig_ad = f"{ulke} - {lig}"
                         else:
                             lig_ad = "Dünya Ligi"
 
@@ -104,14 +109,19 @@ def mackolik_bulten_cek(tarih_str):
 
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = mackolik_bulten_cek(tarih_str)
-    for kod in ["all", "hkg.1"]:
+    # Tayland 1. Lig (tha.1), Hong Kong (hkg.1) ve genel dünya bülteni tamamlayıcısı
+    for kod in ["tha.1", "all", "hkg.1"]:
         url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
         try:
             res = requests.get(url, timeout=10)
             if res.status_code == 200:
                 eklenen = {x["id"] for x in maclar}
+                mevcut_isimler = {x["name"].lower() for x in maclar}
                 for m in res.json().get("events", []):
-                    if m.get("id") not in eklenen:
+                    m_ad = m.get("name", "").lower()
+                    if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
+                        if kod == "tha.1":
+                            m["league"] = {"name": "🇹🇭 Tayland 1. Lig (Thai League 1)", "slug": "tha.1"}
                         maclar.append(m)
         except Exception:
             pass
