@@ -283,7 +283,7 @@ with sekme2:
             c_lig = cm.get("league", {}).get("name", "Canlı Lig")
             c_sonuc = gercek_veri_ve_analiz(cm)
             ev_h = c_sonuc["ev_hak"]
-            gol_b = min(98.0, max(5.0, (c_sonuc["ev_baski"] + c_sonuc["dep_baski"]) * 45))
+            gol_b = c_sonuc["gol_beklentisi"]
             canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
 
 with sekme3:
