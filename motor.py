@@ -95,6 +95,8 @@ def gercek_veri_ve_analiz(mac):
 
     gercek_lig = mac.get("league", {}).get("slug") or "all"
     ev_id, dep_id = ev_t["team"]["id"], dep_t["team"]["id"]
+    ev_ad = ev_t["team"]["displayName"]
+    dep_ad = dep_t["team"]["displayName"]
     ev_logo = ev_t["team"].get("logo") or "https://espncdn.com"
     dep_logo = dep_t["team"].get("logo") or "https://espncdn.com"
 
@@ -133,7 +135,6 @@ def gercek_veri_ve_analiz(mac):
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
     mat = np.outer(ev_g, dep_g)
 
-    # En Olası 3 Skor Tahmini
     skorlar = []
     for e in range(6):
         for d in range(6):
@@ -144,6 +145,8 @@ def gercek_veri_ve_analiz(mac):
     ms1 = np.sum(np.tril(mat, -1)) * 100
     ms0 = np.sum(np.diag(mat)) * 100
     ms2 = np.sum(np.triu(mat, 1)) * 100
+    cs_1x = ms1 + ms0
+    cs_x2 = ms2 + ms0
 
     ust15 = (1 - sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 1)) * 100
     alt25 = sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 2) * 100
@@ -164,13 +167,27 @@ def gercek_veri_ve_analiz(mac):
     iht_1_2 = (np.sum(np.tril(iy_m, -1)) * np.sum(np.triu(y2_m, 2))) * 100
     iht_2_1 = (np.sum(np.triu(iy_m, 1)) * np.sum(np.tril(y2_m, -2))) * 100
 
-    # Dakika Aralıklarına Göre Gol Yoğunluğu Grafiği Verisi
+    # --- BANKO TERCİH ALGORİTMASI (EN YÜKSEK OLASILIKLI SEÇENEK) ---
+    banko_havuzu = [
+        ("MS 1 (Ev Sahibi Kazanır)", ms1, f"{ev_ad} hücum ve saha avantajıyla öne çıkıyor."),
+        ("MS 2 (Deplasman Kazanır)", ms2, f"{dep_ad} form ve gol beklentisiyle üstün."),
+        ("1X Çifte Şans", cs_1x, f"{ev_ad} kendi sahasında yenilgiye çok uzak."),
+        ("X2 Çifte Şans", cs_x2, f"{dep_ad} deplasmanda puan çıkarmaya çok yakın."),
+        ("MS 1.5 ÜST", ust15, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisiyle en az 2 gol çok yüksek olasılık."),
+        ("MS 2.5 ÜST", ust25, f"İki takımın açık futbolu ve yüksek gol ortalaması 3+ gole işaret ediyor."),
+        ("MS 3.5 ALT", alt35, f"Maçın kontrollü temposu nedeniyle 4 gol barajının aşılması zor."),
+        ("İY 0.5 ÜST", iy_05_ust, f"İlk yarıda erken baskı ile en az 1 gol çıkma ihtimali çok güçlü."),
+        ("KG VAR (Karşılıklı Gol)", kg, f"Her iki takımın da gol bulma potansiyeli dengeli ve yüksek.")
+    ]
+    # En yüksek yüzdeli seçeneği bul
+    en_iyi_banko = max(banko_havuzu, key=lambda x: x[1])
+    banko_ad, banko_oran, banko_neden = en_iyi_banko
+
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
     dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
-    # Canlı İstatistikler
     def stat_bul(t_obj, ad):
         for s in t_obj.get("statistics", []):
             if s.get("name") == ad:
@@ -192,6 +209,7 @@ def gercek_veri_ve_analiz(mac):
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
         "ev_logo": ev_logo, "dep_logo": dep_logo, "top3_skor": top3_skor,
         "ev_form": ev_form, "dep_form": dep_form,
+        "banko_ad": banko_ad, "banko_oran": banko_oran, "banko_neden": banko_neden,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
         "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "kg": kg,
         "iy_05_ust": iy_05_ust, "iy_15_ust": iy_15_ust,
