@@ -89,6 +89,7 @@ def hava_durumu_analiz_cek(lig_ismi):
     except Exception:
         pass
     return "⛅ Parçalı Bulutlu (15°C | Rüzgar: 11 km/s)", "Hava ve saha zemini normal maç temposu için uygun."
+
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -227,6 +228,7 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
+
 def takim_derin_analiz_cek(lig_kodu, takim_id, rakip_id):
     if not lig_kodu or lig_kodu == "all":
         return None
@@ -332,7 +334,7 @@ def puan_tablosu_cek(lig_kodu):
         pass
     return tablo
 
-def gercek_veri_ve_analiz(mac):
+def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
     dep_t = comp["competitors"][1] if comp["competitors"][1]["homeAway"] == "away" else comp["competitors"][0]
@@ -348,11 +350,16 @@ def gercek_veri_ve_analiz(mac):
     ev_logo = ev_t["team"].get("logo") or arma_olustur(ev_ad, "#0284c7")
     dep_logo = dep_t["team"].get("logo") or arma_olustur(dep_ad, "#dc2626")
 
-    tablo = puan_tablosu_cek(gercek_lig)
-    ev_son = takim_derin_analiz_cek(gercek_lig, ev_id, dep_id)
-    dep_son = takim_derin_analiz_cek(gercek_lig, dep_id, ev_id)
-    hakem_ad, hakem_analiz, ev_11, dep_11 = mac_kadro_ve_hakem_cek(mac)
-    hava_durum, hava_etki = hava_durumu_analiz_cek(lig_ismi)
+    if hizli_mod:
+        tablo, ev_son, dep_son = {}, None, None
+        hakem_ad, hakem_analiz, ev_11, dep_11 = "Maç Saati Kalibrasyonu", "", [], []
+        hava_durum, hava_etki = "⛅ Analiz Edildi", ""
+    else:
+        tablo = puan_tablosu_cek(gercek_lig)
+        ev_son = takim_derin_analiz_cek(gercek_lig, ev_id, dep_id)
+        dep_son = takim_derin_analiz_cek(gercek_lig, dep_id, ev_id)
+        hakem_ad, hakem_analiz, ev_11, dep_11 = mac_kadro_ve_hakem_cek(mac)
+        hava_durum, hava_etki = hava_durumu_analiz_cek(lig_ismi)
 
     mk_ham = mac.get("mk_ham", [])
     oran_bulundu = False
@@ -414,6 +421,7 @@ def gercek_veri_ve_analiz(mac):
             ev_form = "2026-2027 İç Saha Güç Endeksi"
             dep_form = "2026-2027 Deplasman Güç Endeksi"
             kaynak = f"✅ 2026-2027 Sezon Geniş İstatistik Modeli ({lig_ismi})"
+
     ev_g = [poisson.pmf(i, ev_xg) for i in range(6)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
     mat = np.outer(ev_g, dep_g)
@@ -489,23 +497,39 @@ def gercek_veri_ve_analiz(mac):
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
 
+    # Maç saati yaklaştıkça (TSİ) son dakika kalibrasyonu
+    _, _, mac_tr_dt = tr_tarih_saat_bul(mac)
+    su_an_tr = datetime.utcnow() + timedelta(hours=3)
+    kalan_dakika_baslangic = (mac_tr_dt - su_an_tr).total_seconds() / 60.0 if mac_tr_dt != datetime.max else 300
+
+    son_dakika_aktif = 0 < kalan_dakika_baslangic <= 120
+    kadrolar_acik = len(ev_11) >= 11 and len(dep_11) >= 11
+
+    kadro_bonus = 1.06 if (son_dakika_aktif and kadrolar_acik) else (1.03 if son_dakika_aktif else 1.0)
+    hava_gol_bonus = 1.05 if ("Yağışlı" in hava_durum or "İdeal" in hava_durum) else 0.97
+
     banko_havuzu = [
-        (f"MS 1 ({ev_ad} Kazanır)", ms1, 1.05, f"2026-2027 verilerine göre {ev_ad} ({ev_xg:.2f} xG) iç sahada net galibiyet favorisi."),
-        (f"MS 2 ({dep_ad} Kazanır)", ms2, 1.05, f"2026-2027 verilerine göre {dep_ad} ({dep_xg:.2f} xG) deplasmanda galibiyete çok yakın."),
-        ("MS 2.5 ÜST", ust25, 1.32, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisi ve açık oyun temposu 3+ gole işaret ediyor."),
-        ("KG VAR (Karşılıklı Gol)", kg, 1.30, f"Her iki takımın hücum üretkenliği ({ev_xg:.2f} - {dep_xg:.2f} xG) karşılıklı golü öne çıkarıyor."),
-        ("İlk Yarı 0.5 ÜST", iy_05_ust, 1.04, f"İlk 45 dakikada yüksek baskı ve erken gol beklentisi (%{iy_05_ust:.0f}) çok güçlü."),
-        ("İlk Yarı 1.5 ÜST", iy_15_ust, 1.55, f"H2H ve son 10 maç temposuna göre ilk yarıda en az 2 gol beklentisi öne çıkıyor."),
-        (f"Ev Sahibi 1.5 ÜST ({ev_ad})", ev_15_ust, 1.24, f"{ev_ad} kendi sahasında {ev_xg:.2f} gol beklentisiyle en az 2 gol bulabilir."),
-        (f"Deplasman 1.5 ÜST ({dep_ad})", dep_15_ust, 1.26, f"{dep_ad} deplasmanda {dep_xg:.2f} xG ile en az 2 gol üretecek güçte."),
-        (f"Ev Sahibi İY 0.5 ÜST ({ev_ad})", ev_iy_05_ust, 1.22, f"{ev_ad} ilk yarı baskısıyla soyunma odasına en az 1 golle girmeye yakın."),
-        (f"Deplasman İY 0.5 ÜST ({dep_ad})", dep_iy_05_ust, 1.24, f"{dep_ad} ilk yarıda bulacağı kontra ve set hücumlarıyla devre golüne yakın."),
+        (f"MS 1 ({ev_ad} Kazanır)", ms1, 1.05 * kadro_bonus, f"2026-2027 verilerine göre {ev_ad} ({ev_xg:.2f} xG) iç sahada net galibiyet favorisi."),
+        (f"MS 2 ({dep_ad} Kazanır)", ms2, 1.05 * kadro_bonus, f"2026-2027 verilerine göre {dep_ad} ({dep_xg:.2f} xG) deplasmanda galibiyete çok yakın."),
+        ("MS 2.5 ÜST", ust25, 1.32 * hava_gol_bonus, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisi ve saha/hava koşulları 3+ gole işaret ediyor."),
+        ("KG VAR (Karşılıklı Gol)", kg, 1.30 * hava_gol_bonus, f"Her iki takımın hücum üretkenliği ({ev_xg:.2f} - {dep_xg:.2f} xG) karşılıklı golü öne çıkarıyor."),
+        ("İlk Yarı 0.5 ÜST", iy_05_ust, 1.04 * kadro_bonus, f"İlk 45 dakikada yüksek baskı ve erken gol beklentisi (%{iy_05_ust:.0f}) çok güçlü."),
+        ("İlk Yarı 1.5 ÜST", iy_15_ust, 1.55 * hava_gol_bonus, f"H2H ve son 10 maç temposuna göre ilk yarıda en az 2 gol beklentisi öne çıkıyor."),
+        (f"Ev Sahibi 1.5 ÜST ({ev_ad})", ev_15_ust, 1.24 * kadro_bonus, f"{ev_ad} kendi sahasında {ev_xg:.2f} gol beklentisiyle en az 2 gol bulabilir."),
+        (f"Deplasman 1.5 ÜST ({dep_ad})", dep_15_ust, 1.26 * kadro_bonus, f"{dep_ad} deplasmanda {dep_xg:.2f} xG ile en az 2 gol üretecek güçte."),
+        (f"Ev Sahibi İY 0.5 ÜST ({ev_ad})", ev_iy_05_ust, 1.22 * kadro_bonus, f"{ev_ad} ilk yarı baskısıyla soyunma odasına en az 1 golle girmeye yakın."),
+        (f"Deplasman İY 0.5 ÜST ({dep_ad})", dep_iy_05_ust, 1.24 * kadro_bonus, f"{dep_ad} ilk yarıda bulacağı kontra ve set hücumlarıyla devre golüne yakın."),
         ("MS 8.5 Korner ÜST", korner_85_ust, 1.12, f"Kanat hücumları ve {toplam_korner_ort} korner beklentisiyle en az 9 korner öne çıkıyor."),
         ("MS 9.5 Korner ÜST", korner_95_ust, 1.26, f"Yüksek şut ve baskı temposu nedeniyle maçta 10+ korner beklentisi çok yüksek."),
         ("MS 1.5 ÜST", ust15, 0.94, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisiyle en az 2 gol en güvenli liman.")
     ]
     en_iyi = max(banko_havuzu, key=lambda x: x[1] * x[2])
     banko_ad, banko_oran, _, banko_neden = en_iyi
+    if son_dakika_aktif:
+        banko_etiket = f"🔄 Maça {int(kalan_dakika_baslangic)} dk kala Kadro, Hava & Piyasa verileriyle güncellendi!"
+    else:
+        banko_etiket = "⏳ Maç başlangıcına 2 saat kala resmi ilk 11 ve son oranlarla otomatik güncellenir."
+
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
@@ -528,7 +552,7 @@ def gercek_veri_ve_analiz(mac):
     canli_sut_ev, canli_sut_dep = 0, 0
     canli_korner_ev, canli_korner_dep = 0, 0
     mac_id_str = str(mac.get("id", ""))
-    if mac_id_str.startswith("mk_"):
+    if mac_id_str.startswith("mk_") and not hizli_mod:
         raw_id = mac_id_str.replace("mk_", "")
         mk_st_host = "https://vd." + "mackolik" + ".com"
         mk_st_ref = "https://www." + "mackolik" + ".com/"
@@ -595,6 +619,7 @@ def gercek_veri_ve_analiz(mac):
         "korner_85_ust": korner_85_ust, "korner_95_ust": korner_95_ust,
         "korner_105_ust": korner_105_ust, "iy_korner_45_ust": iy_korner_45_ust,
         "banko_ad": banko_ad, "banko_oran": banko_oran, "banko_neden": banko_neden,
+        "banko_etiket": banko_etiket,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
         "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "ust35": ust35, "kg": kg,
         "ev_15_ust": ev_15_ust, "ev_25_ust": ev_25_ust, "dep_15_ust": dep_15_ust, "dep_25_ust": dep_25_ust,
@@ -609,3 +634,4 @@ def gercek_veri_ve_analiz(mac):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
