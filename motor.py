@@ -43,8 +43,13 @@ TUM_LIG_KODLARI = [
     "por.1", "por.2", "por.cup", "ksa.1", "ksa.2", "egy.1", "egy.2", "egy.cup",
     "irq.1", "oma.1", "uae.1", "jor.1", "tan.1", "alg.1", "alg.2",
     "zam.1", "rwa.1", "uga.1", "mar.1", "mys.1", "tha.1", "hkg.1",
-    "jam.1", "crc.1", "aus.1", "aus.w.1", "all"
+    "jam.1", "crc.1", "aus.1", "all"
 ]
+
+def kadin_maci_mi(metin):
+    m = metin.lower()
+    yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
+    return any(k in m for k in yasakli)
 
 def bayrak_ekle(ulke, lig):
     u_low = ulke.lower()
@@ -89,7 +94,6 @@ def hava_durumu_analiz_cek(lig_ismi):
     except Exception:
         pass
     return "⛅ Parçalı Bulutlu (15°C | Rüzgar: 11 km/s)", "Hava ve saha zemini normal maç temposu için uygun."
-
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -147,17 +151,20 @@ def mackolik_bulten_cek(tarih_str):
 
                         ev_id, ev_ad = str(m[1]), str(m[2])
                         dep_id, dep_ad = str(m[3]), str(m[4])
-                        durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
-                        dk_bilgi = str(m[6]) if m[6] else ""
-                        ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
-                        dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
-                        saat_str = str(m[16]) if m[16] and ":" in str(m[16]) else "00:00"
-
                         lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
                         if len(lig_bilgi) > 3:
                             lig_ad = bayrak_ekle(str(lig_bilgi[1]), str(lig_bilgi[3]))
                         else:
                             lig_ad = "🌐 Dünya Ligi"
+
+                        if kadin_maci_mi(f"{ev_ad} {dep_ad} {lig_ad}"):
+                            continue
+
+                        durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
+                        dk_bilgi = str(m[6]) if m[6] else ""
+                        ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
+                        dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
+                        saat_str = str(m[16]) if m[16] and ":" in str(m[16]) else "00:00"
 
                         state = "pre" if durum_kod == 0 else ("in" if durum_kod in (1, 2, 3, 5, 6, 7) else "post")
                         try:
@@ -214,10 +221,13 @@ def gunun_tum_maclarini_cek(tarih_str):
                 tr_g, _, _ = tr_tarih_saat_bul(m)
                 if tr_g != tarih_str:
                     continue
-                m_ad = m.get("name", "").lower()
-                if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
+                m_ad = m.get("name", "")
+                l_ad = (m.get("league") or {}).get("name", "")
+                if kadin_maci_mi(f"{m_ad} {l_ad} {kod}"):
+                    continue
+                if m.get("id") not in eklenen and m_ad.lower() not in mevcut_isimler:
                     eklenen.add(m.get("id"))
-                    mevcut_isimler.add(m_ad)
+                    mevcut_isimler.add(m_ad.lower())
                     if kod == "eng.1":
                         m["league"] = {"name": "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig", "slug": "eng.1"}
                     elif kod == "eng.2":
@@ -228,7 +238,6 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
-
 def takim_derin_analiz_cek(lig_kodu, takim_id, rakip_id):
     if not lig_kodu or lig_kodu == "all":
         return None
@@ -421,7 +430,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
             ev_form = "2026-2027 İç Saha Güç Endeksi"
             dep_form = "2026-2027 Deplasman Güç Endeksi"
             kaynak = f"✅ 2026-2027 Sezon Geniş İstatistik Modeli ({lig_ismi})"
-
     ev_g = [poisson.pmf(i, ev_xg) for i in range(6)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
     mat = np.outer(ev_g, dep_g)
@@ -497,7 +505,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
 
-    # Maç saati yaklaştıkça (TSİ) son dakika kalibrasyonu
     _, _, mac_tr_dt = tr_tarih_saat_bul(mac)
     su_an_tr = datetime.utcnow() + timedelta(hours=3)
     kalan_dakika_baslangic = (mac_tr_dt - su_an_tr).total_seconds() / 60.0 if mac_tr_dt != datetime.max else 300
@@ -529,7 +536,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         banko_etiket = f"🔄 Maça {int(kalan_dakika_baslangic)} dk kala Kadro, Hava & Piyasa verileriyle güncellendi!"
     else:
         banko_etiket = "⏳ Maç başlangıcına 2 saat kala resmi ilk 11 ve son oranlarla otomatik güncellenir."
-
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
@@ -634,4 +640,3 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-
