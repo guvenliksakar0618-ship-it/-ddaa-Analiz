@@ -36,59 +36,76 @@ def mackolik_bulten_cek(tarih_str):
     dt = datetime.strptime(tarih_str, "%Y%m%d")
     mk_tarih = dt.strftime("%d/%m/%Y")
     mk_host = "https://vd." + "mackolik" + ".com"
-    mk_url = f"{mk_host}/livedata?date={mk_tarih}"
     mk_ref = "https://www." + "mackolik" + ".com/"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Referer": mk_ref
     }
+
+    urller = [
+        f"{mk_host}/livedata?date={mk_tarih}",
+        f"{mk_host}/livedata?date={mk_tarih}&l=0"
+    ]
+
     mac_listesi = []
-    try:
-        res = requests.get(mk_url, headers=headers, timeout=10)
-        if res.status_code == 200:
-            data = res.json()
-            for m in data.get("m", []):
-                if len(m) > 16:
-                    mid = str(m[0])
-                    ev_id, ev_ad = str(m[1]), str(m[2])
-                    dep_id, dep_ad = str(m[3]), str(m[4])
-                    durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
-                    dk_bilgi = str(m[6]) if m[6] else ""
-                    ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
-                    dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
-                    saat_str = str(m[16]) if m[16] and ":" in str(m[16]) else "00:00"
+    eklenen_idler = set()
 
-                    lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
-                    lig_ad = f"{lig_bilgi[1]} - {lig_bilgi[3]}" if len(lig_bilgi) > 3 else "Dünya Ligi"
+    for mk_url in urller:
+        try:
+            res = requests.get(mk_url, headers=headers, timeout=10)
+            if res.status_code == 200:
+                data = res.json()
+                for m in data.get("m", []):
+                    if len(m) > 16:
+                        mid = str(m[0])
+                        if mid in eklenen_idler:
+                            continue
+                        eklenen_idler.add(mid)
 
-                    state = "pre" if durum_kod == 0 else ("in" if durum_kod in (1, 2, 3, 5, 6, 7) else "post")
-                    try:
-                        tr_dt = datetime.strptime(f"{tarih_str} {saat_str[:5]}", "%Y%m%d %H:%M")
-                    except Exception:
-                        tr_dt = datetime.max
+                        ev_id, ev_ad = str(m[1]), str(m[2])
+                        dep_id, dep_ad = str(m[3]), str(m[4])
+                        durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
+                        dk_bilgi = str(m[6]) if m[6] else ""
+                        ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
+                        dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
+                        saat_str = str(m[16]) if m[16] and ":" in str(m[16]) else "00:00"
 
-                    mac_listesi.append({
-                        "id": f"mk_{mid}",
-                        "name": f"{ev_ad} vs {dep_ad}",
-                        "tr_gun": tarih_str, "tr_saat": saat_str[:5], "tr_dt": tr_dt,
-                        "league": {"name": lig_ad, "slug": "all"},
-                        "status": {"type": {"state": state, "shortDetail": f"{dk_bilgi}'"}},
-                        "competitions": [{
-                            "competitors": [
-                                {"homeAway": "home", "score": ev_skor, "team": {"id": ev_id, "displayName": ev_ad}},
-                                {"homeAway": "away", "score": dep_skor, "team": {"id": dep_id, "displayName": dep_ad}}
-                            ]
-                        }],
-                        "mk_ham": m
-                    })
-    except Exception:
-        pass
+                        lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
+                        if len(lig_bilgi) > 3:
+                            ulke = str(lig_bilgi[1])
+                            lig = str(lig_bilgi[3])
+                            lig_ad = f"🇭🇰 {ulke} - {lig}" if "hong kong" in ulke.lower() else f"{ulke} - {lig}"
+                        else:
+                            lig_ad = "Dünya Ligi"
+
+                        state = "pre" if durum_kod == 0 else ("in" if durum_kod in (1, 2, 3, 5, 6, 7) else "post")
+                        try:
+                            tr_dt = datetime.strptime(f"{tarih_str} {saat_str[:5]}", "%Y%m%d %H:%M")
+                        except Exception:
+                            tr_dt = datetime.max
+
+                        mac_listesi.append({
+                            "id": f"mk_{mid}",
+                            "name": f"{ev_ad} vs {dep_ad}",
+                            "tr_gun": tarih_str, "tr_saat": saat_str[:5], "tr_dt": tr_dt,
+                            "league": {"name": lig_ad, "slug": "all"},
+                            "status": {"type": {"state": state, "shortDetail": f"{dk_bilgi}'"}},
+                            "competitions": [{
+                                "competitors": [
+                                    {"homeAway": "home", "score": ev_skor, "team": {"id": ev_id, "displayName": ev_ad}},
+                                    {"homeAway": "away", "score": dep_skor, "team": {"id": dep_id, "displayName": dep_ad}}
+                                ]
+                            }],
+                            "mk_ham": m
+                        })
+        except Exception:
+            pass
     return mac_listesi
 
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = mackolik_bulten_cek(tarih_str)
-    if len(maclar) < 10:
-        url = f"{ESPN_BASE}all/scoreboard?dates={tarih_str}&limit=300"
+    for kod in ["all", "hkg.1"]:
+        url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
         try:
             res = requests.get(url, timeout=10)
             if res.status_code == 200:
