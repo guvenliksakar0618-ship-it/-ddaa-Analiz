@@ -212,7 +212,7 @@ with sekme2:
 
                 if ev_h >= 60 or dep_h >= 60:
                     bulunan += 1
-                    gol_b = min(98.0, max(75.0, (c_sonuc["ev_baski"] + c_sonuc["dep_baski"]) * 50))
+                    gol_b = min(98.0, max(5.0, (c_sonuc["ev_baski"] + c_sonuc["dep_baski"]) * 45))
                     baski_karti_ciz(
                         c_dk, c_lig, c_ev, c_dep, c_skor,
                         ev_h, dep_h, gol_b,
