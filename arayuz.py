@@ -1,6 +1,6 @@
 import streamlit as st
 from datetime import datetime
-from motor import LIGLER, maclari_cek, gercek_veri_ve_analiz, tr_saati_bul
+from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
 st.set_page_config(page_title="AI Canlı Baskı Radarı", page_icon="📡", layout="wide")
 
@@ -106,35 +106,31 @@ st.title("📡 AI Canlı Baskı Radarı & Maç Analiz")
 sekme1, sekme2 = st.tabs(["🎯 Tek Maç Analizi", "📡 AI Canlı Baskı Radarı"])
 
 with sekme1:
-    col_s1, col_s2 = st.columns(2)
-    with col_s1:
-        secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
-    with col_s2:
-        lig_adi = st.selectbox("🏆 Lig Seçin:", list(LIGLER.keys()))
-
+    secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
     tarih_str = secilen_tarih.strftime("%Y%m%d")
-    lig_bilgi = LIGLER[lig_adi]
-    maclar = maclari_cek(lig_bilgi, tarih_str)
+
+    with st.spinner("Günün tüm maçları saat sırasına göre yükleniyor..."):
+        maclar = gunun_tum_maclarini_cek(tarih_str)
 
     if not maclar:
-        st.warning("Bu tarihte seçili kategoride maç bulunamadı.")
+        st.warning("Bu tarihte oynanan veya planlanan maç bulunamadı.")
     else:
         secenekler = {}
         for m in maclar:
-            saat_tr = tr_saati_bul(m)
+            _, saat_tr, _ = tr_tarih_saat_bul(m)
             durum_kod = m["status"]["type"]["state"]
             if durum_kod == "pre":
-                durum_etiket = f"🕒 Saat {saat_tr}"
+                durum_etiket = f"🕒 {saat_tr}"
             elif durum_kod == "in":
                 durum_etiket = f"🔴 CANLI ({m['status']['type']['shortDetail']})"
             else:
                 durum_etiket = f"✅ Bitti ({saat_tr})"
 
             l_ad = m.get("league", {}).get("name", "")
-            etiket = f"[{durum_etiket}] ({l_ad}) {m['name']}" if l_ad else f"[{durum_etiket}] {m['name']}"
+            etiket = f"[{durum_etiket}] {m['name']}  ({l_ad})" if l_ad else f"[{durum_etiket}] {m['name']}"
             secenekler[etiket] = m
 
-        secim = st.selectbox("⚽ Analiz Edilecek Maçı Seçin:", list(secenekler.keys()))
+        secim = st.selectbox(f"⚽ Maç Seçin (Toplam {len(maclar)} Maç - Saate Göre Sıralı):", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
@@ -146,10 +142,10 @@ with sekme1:
         skor = f"{ev_t.get('score', '0')} - {dep_t.get('score', '0')}"
         durum = mac["status"]["type"]["state"]
         dk_detay = mac["status"]["type"]["shortDetail"]
-        lig_baslik = mac.get("league", {}).get("name", lig_adi)
-        mac_saat = tr_saati_bul(mac)
+        lig_baslik = mac.get("league", {}).get("name", "Lig")
+        _, mac_saat, _ = tr_tarih_saat_bul(mac)
 
-        sonuc = gercek_veri_ve_analiz(mac, lig_bilgi)
+        sonuc = gercek_veri_ve_analiz(mac)
 
         st.caption(f"📅 {secilen_tarih.strftime('%d.%m.%Y')} | 🕒 Başlama Saati (TSİ): {mac_saat} | {sonuc['kaynak']}")
         c1, c2 = st.columns(2)
@@ -195,7 +191,7 @@ with sekme2:
 
     if st.button("🔄 Canlı Maçları Şimdi Tara", type="primary"):
         bugun_str = datetime.now().strftime("%Y%m%d")
-        tum_maclar = maclari_cek("all", bugun_str)
+        tum_maclar = gunun_tum_maclarini_cek(bugun_str)
         canli_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "in"]
 
         if not canli_maclar:
@@ -214,7 +210,7 @@ with sekme2:
                 c_dk = cm["status"]["type"]["shortDetail"]
                 c_lig = cm.get("league", {}).get("name", "Canlı Lig")
 
-                c_sonuc = gercek_veri_ve_analiz(cm, "all")
+                c_sonuc = gercek_veri_ve_analiz(cm)
                 ev_h = c_sonuc["ev_hak"]
                 dep_h = 100 - ev_h
 
