@@ -1,74 +1,100 @@
 import requests
 import numpy as np
 from scipy.stats import poisson
+from datetime import datetime, timedelta
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
+
 LIGLER = {
-    "🇹🇷 Türkiye Süper Lig": "tur.1",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": "eng.1",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": "eng.2",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 1. Lig (League One)": "eng.3",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 2. Lig (League Two)": "eng.4",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig": "eng.5",
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig Kuzey": "filtre:National League North",
-    "🇵🇹 Portekiz Premier Lig": "por.1",
-    "🇵🇹 Portekiz 2. Lig": "por.2",
-    "🇪🇸 İspanya La Liga": "esp.1",
-    "🇪🇸 İspanya 3. Federasyon": "filtre:Tercera",
-    "🇮🇹 İtalya Serie A": "ita.1",
-    "🇩🇪 Almanya Bundesliga": "ger.1",
-    "🇫🇷 Fransa Ligue 1": "fra.1",
-    "🇳🇱 Hollanda Eredivisie": "ned.1",
-    "🇧🇪 Belçika Pro League": "bel.1",
-    "🏴󠁧󠁢󠁳󠁣󠁴󠁿 İskoçya Premiership": "sco.1",
-    "🇬🇧 Kuzey İrlanda Premiership": "nir.1",
-    "🇬🇧 Kuzey İrlanda Championship": "filtre:Northern Ireland",
-    "🏴󠁧󠁢󠁷󠁬󠁳󠁿 Galler Premier Lig": "wal.1",
-    "🇮🇷 İran Pro Ligi": "filtre:Iran",
-    "🇸🇦 Suudi Arabistan Pro Lig": "ksa.1",
-    "🇸🇦 Suudi Arabistan 1. Lig": "filtre:Saudi",
-    "🇸🇦 Suudi Arabistan 2. Lig 1. Grup": "filtre:Saudi",
-    "🇸🇦 Suudi Arabistan 2. Lig 2. Grup": "filtre:Saudi",
-    "🇪🇬 Mısır Premier Lig": "egy.1",
-    "🇪🇬 Mısır 2. Lig": "filtre:Egypt",
-    "🇦🇪 BAE - Arap Körfez Ligi": "uae.1",
-    "🇯🇴 Ürdün Pro Ligi": "filtre:Jordan",
-    "🇺🇬 Uganda Premier Ligi": "filtre:Uganda",
-    "🇩🇿 Cezayir 1. Lig": "alg.1",
-    "🇩🇿 Cezayir 2. Lig Merkez-Doğu": "filtre:Algeria",
-    "🇩🇿 Cezayir 2. Lig Merkez-Batı": "filtre:Algeria",
-    "🇴🇲 Umman Ligi": "filtre:Oman",
-    "🇮🇶 Irak Ligi": "filtre:Iraq",
-    "🇲🇦 Fas Premier Ligi": "mar.1",
-    "🇦🇺 Avustralya A-Ligi": "aus.1",
-    "🇦🇺 Avustralya A-Ligi Kadınlar": "aus.w.1",
-    "🇦🇺 Tazmanya Premier Lig": "filtre:Tasmania",
-    "🇹🇭 Tayland 1. Lig": "tha.1",
-    "🇯🇲 Jamaika Premier Lig": "jam.1",
-    "🇧🇷 Brezilya Serie A": "bra.1",
-    "🇦🇷 Arjantin Liga Profesional": "arg.1",
-    "🇺🇸 ABD MLS": "usa.1",
-    "🌐 U20 Hazırlık Maçları": "fifa.friendly.u20",
-    "🏆 UEFA Şampiyonlar Ligi": "uefa.champions",
-    "🏆 UEFA Avrupa Ligi": "uefa.europa",
-    "🏆 UEFA Konferans Ligi": "uefa.europa.conf"
+    "🇹🇷 Türkiye Süper Lig": ("tur.1", ["super lig", "turkish"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": ("eng.1", ["english premier league"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": ("eng.2", ["english league championship", "championship"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 1. Lig (League One)": ("eng.3", ["league one"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 2. Lig (League Two)": ("eng.4", ["league two"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig": ("eng.5", ["national league"]),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig Kuzey": ("all", ["national league north"]),
+    "🇵🇹 Portekiz Premier Lig": ("por.1", ["primeira liga", "portuguese"]),
+    "🇵🇹 Portekiz 2. Lig": ("por.2", ["liga portugal 2", "segunda liga"]),
+    "🇪🇸 İspanya La Liga": ("esp.1", ["laliga", "spanish"]),
+    "🇪🇸 İspanya 3. Federasyon": ("all", ["tercera"]),
+    "🇮🇹 İtalya Serie A": ("ita.1", ["serie a"]),
+    "🇩🇪 Almanya Bundesliga": ("ger.1", ["bundesliga"]),
+    "🇫🇷 Fransa Ligue 1": ("fra.1", ["ligue 1"]),
+    "🇳🇱 Hollanda Eredivisie": ("ned.1", ["eredivisie"]),
+    "🇧🇪 Belçika Pro League": ("bel.1", ["belgian"]),
+    "🏴󠁧󠁢󠁳󠁣󠁴󠁿 İskoçya Premiership": ("sco.1", ["scottish premiership"]),
+    "🇬🇧 Kuzey İrlanda Premiership": ("nir.1", ["northern ireland", "premiership"]),
+    "🇬🇧 Kuzey İrlanda Championship": ("all", ["northern ireland championship"]),
+    "🏴󠁧󠁢󠁷󠁬󠁳󠁿 Galler Premier Lig": ("wal.1", ["welsh", "cymru"]),
+    "🇮🇷 İran Pro Ligi": ("all", ["iran"]),
+    "🇸🇦 Suudi Arabistan Pro Lig": ("ksa.1", ["saudi pro", "saudi arabia"]),
+    "🇸🇦 Suudi Arabistan 1. & 2. Lig": ("all", ["saudi"]),
+    "🇪🇬 Mısır Premier Lig": ("egy.1", ["egyptian premier"]),
+    "🇪🇬 Mısır 2. Lig": ("all", ["egypt"]),
+    "🇦🇪 BAE - Arap Körfez Ligi": ("uae.1", ["uae", "arabian gulf"]),
+    "🇯🇴 Ürdün Pro Ligi": ("all", ["jordan"]),
+    "🇺🇬 Uganda Premier Ligi": ("all", ["uganda"]),
+    "🇩🇿 Cezayir 1. Lig": ("alg.1", ["algerian ligue 1"]),
+    "🇩🇿 Cezayir 2. Lig": ("all", ["algeria"]),
+    "🇴🇲 Umman Ligi": ("all", ["oman"]),
+    "🇮🇶 Irak Ligi": ("all", ["iraq"]),
+    "🇲🇦 Fas Premier Ligi": ("mar.1", ["botola", "morocco"]),
+    "🇦🇺 Avustralya A-Ligi": ("aus.1", ["a-league men", "australian a-league"]),
+    "🇦🇺 Avustralya A-Ligi Kadınlar": ("aus.w.1", ["a-league women"]),
+    "🇦🇺 Tazmanya Premier Lig": ("all", ["tasmania"]),
+    "🇹🇭 Tayland 1. Lig": ("tha.1", ["thai league"]),
+    "🇯🇲 Jamaika Premier Lig": ("jam.1", ["jamaica"]),
+    "🇧🇷 Brezilya Serie A": ("bra.1", ["brasileiro"]),
+    "🇦🇷 Arjantin Liga Profesional": ("arg.1", ["liga profesional"]),
+    "🇺🇸 ABD MLS": ("usa.1", ["mls"]),
+    "🌐 U20 Hazırlık Maçları": ("fifa.friendly.u20", ["u20"]),
+    "🏆 UEFA Şampiyonlar Ligi": ("uefa.champions", ["champions league"]),
+    "🏆 UEFA Avrupa Ligi": ("uefa.europa", ["europa league"]),
+    "🏆 UEFA Konferans Ligi": ("uefa.europa.conf", ["conference league"])
 }
 
-def maclari_cek(lig_kodu, tarih_str):
-    if lig_kodu.startswith("filtre:"):
-        aranan = lig_kodu.split(":", 1)[1].lower()
-        url = f"{ESPN_BASE}all/scoreboard?dates={tarih_str}"
-        res = requests.get(url, timeout=12)
+def maclari_cek(lig_bilgi, tarih_str):
+    lig_kodu, anahtar_kelimeler = lig_bilgi if isinstance(lig_bilgi, tuple) else (lig_bilgi, [])
+    
+    # Saat farkı kaymasını önlemek için seçilen gün ve ertesi günü birlikte sorgula
+    secilen_dt = datetime.strptime(tarih_str, "%Y%m%d")
+    ertesi_str = (secilen_dt + timedelta(days=1)).strftime("%Y%m%d")
+    tarih_araligi = f"{tarih_str}-{ertesi_str}"
+
+    bulunan_maclar = []
+    eklenen_idler = set()
+
+    # 1. Doğrudan lig kodu varsa oradan çek
+    if lig_kodu and lig_kodu != "all":
+        url = f"{ESPN_BASE}{lig_kodu}/scoreboard?dates={tarih_araligi}"
+        res = requests.get(url, timeout=10)
         if res.status_code == 200:
-            tum = res.json().get("events", [])
-            return [m for m in tum if aranan in str(m).lower()]
-        return []
-    url = f"{ESPN_BASE}{lig_kodu}/scoreboard?dates={tarih_str}"
-    res = requests.get(url, timeout=12)
-    return res.json().get("events", []) if res.status_code == 200 else []
+            for m in res.json().get("events", []):
+                # Türkiye saatine (UTC+3) göre tarihi kontrol et
+                mac_utc = datetime.strptime(m["date"][:16], "%Y-%m-%dT%H:%M")
+                mac_tr = mac_utc + timedelta(hours=3)
+                if mac_tr.strftime("%Y%m%d") == tarih_str and m["id"] not in eklenen_idler:
+                    bulunan_maclar.append(m)
+                    eklenen_idler.add(m["id"])
+
+    # 2. Eğer lig kodu boş döndüyse veya 'all' ise genel bültenden akıllı ara
+    if not bulunan_maclar:
+        url_all = f"{ESPN_BASE}all/scoreboard?dates={tarih_araligi}"
+        res_all = requests.get(url_all, timeout=12)
+        if res_all.status_code == 200:
+            for m in res_all.json().get("events", []):
+                mac_utc = datetime.strptime(m["date"][:16], "%Y-%m-%dT%H:%M")
+                mac_tr = mac_utc + timedelta(hours=3)
+                if mac_tr.strftime("%Y%m%d") == tarih_str and m["id"] not in eklenen_idler:
+                    metin = (m.get("league", {}).get("name", "") + " " + m.get("league", {}).get("slug", "") + " " + m.get("name", "")).lower()
+                    if any(k in metin for k in anahtar_kelimeler):
+                        bulunan_maclar.append(m)
+                        eklenen_idler.add(m["id"])
+
+    return bulunan_maclar
 def takim_son_maclar_cek(lig_kodu, takim_id):
-    if not lig_kodu or lig_kodu == "all" or lig_kodu.startswith("filtre:"):
+    if not lig_kodu or lig_kodu == "all":
         return None
     url = f"{ESPN_BASE}{lig_kodu}/teams/{takim_id}/schedule"
     res = requests.get(url, timeout=8)
@@ -92,7 +118,7 @@ def takim_son_maclar_cek(lig_kodu, takim_id):
     return None
 
 def puan_tablosu_cek(lig_kodu):
-    if not lig_kodu or lig_kodu == "all" or lig_kodu.startswith("filtre:"):
+    if not lig_kodu or lig_kodu == "all":
         return {}
     standings_yol = ESPN_ANA + "/apis/v2/sports/soccer/"
     url = f"{standings_yol}{lig_kodu}/standings"
@@ -114,12 +140,13 @@ def puan_tablosu_cek(lig_kodu):
                 }
     return tablo
 
-def gercek_veri_ve_analiz(mac, secilen_lig_kodu):
+def gercek_veri_ve_analiz(mac, secilen_lig_bilgi):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
     dep_t = comp["competitors"][1] if comp["competitors"][1]["homeAway"] == "away" else comp["competitors"][0]
 
-    gercek_lig = mac.get("league", {}).get("slug") or secilen_lig_kodu
+    varsayilan_kod = secilen_lig_bilgi[0] if isinstance(secilen_lig_bilgi, tuple) else secilen_lig_bilgi
+    gercek_lig = mac.get("league", {}).get("slug") or varsayilan_kod
     ev_id, dep_id = ev_t["team"]["id"], dep_t["team"]["id"]
 
     tablo = puan_tablosu_cek(gercek_lig)
