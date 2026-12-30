@@ -1,5 +1,6 @@
 import requests
 import numpy as np
+import pandas as pd
 from scipy.stats import poisson
 from datetime import datetime, timedelta
 
@@ -16,7 +17,6 @@ def tr_tarih_saat_bul(mac_obj):
         return "", "--:--", datetime.max
 
 def gunun_tum_maclarini_cek(tarih_str):
-    # Saat dilimi farkından dolayı hiçbir maçın kaçmaması için önceki, seçilen ve ertesi günü tara
     secilen_dt = datetime.strptime(tarih_str, "%Y%m%d")
     gunler = [
         (secilen_dt - timedelta(days=1)).strftime("%Y%m%d"),
@@ -39,7 +39,6 @@ def gunun_tum_maclarini_cek(tarih_str):
                         bulunan_maclar.append(m)
                         eklenen_idler.add(mid)
 
-    # Maçları Türkiye başlama saatine göre (erken saatten geç saate) sırala
     bulunan_maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return bulunan_maclar
 def takim_son_maclar_cek(lig_kodu, takim_id):
@@ -96,6 +95,8 @@ def gercek_veri_ve_analiz(mac):
 
     gercek_lig = mac.get("league", {}).get("slug") or "all"
     ev_id, dep_id = ev_t["team"]["id"], dep_t["team"]["id"]
+    ev_logo = ev_t["team"].get("logo") or "https://espncdn.com"
+    dep_logo = dep_t["team"].get("logo") or "https://espncdn.com"
 
     tablo = puan_tablosu_cek(gercek_lig)
     ev_son = takim_son_maclar_cek(gercek_lig, ev_id)
@@ -108,50 +109,68 @@ def gercek_veri_ve_analiz(mac):
         if ev_son and dep_son:
             ev_xg = max(0.3, ((t_ev + (ev_son["at_ort"] + dep_son["ye_ort"]) / 2) / 2) * 1.08)
             dep_xg = max(0.3, ((t_dep + (dep_son["at_ort"] + ev_son["ye_ort"]) / 2) / 2) * 0.95)
-            ev_form = f"Sıra: {et['sira']}. ({et['puan']} P) | Son 5: {ev_son['form']}"
-            dep_form = f"Sıra: {dt['sira']}. ({dt['puan']} P) | Son 5: {dep_son['form']}"
-            kaynak = f"✅ ESPN 2026-2027 Puan Tablosu + Son 6 Maç ({gercek_lig.upper()})"
+            ev_form = f"Sıra: {et['sira']}. ({et['puan']} P) | Form: {ev_son['form']}"
+            dep_form = f"Sıra: {dt['sira']}. ({dt['puan']} P) | Form: {dep_son['form']}"
+            kaynak = f"2026-2027 Puan Tablosu + Son 6 Maç ({gercek_lig.upper()})"
         else:
             ev_xg = max(0.3, t_ev * 1.08)
             dep_xg = max(0.3, t_dep * 0.95)
-            ev_form = f"Sıra: {et['sira']}. ({et['puan']} P) | Gol Ort: {et['at_ort']:.2f}"
-            dep_form = f"Sıra: {dt['sira']}. ({dt['puan']} P) | Gol Ort: {dt['at_ort']:.2f}"
-            kaynak = f"✅ ESPN 2026-2027 Gerçek Puan Tablosu ({gercek_lig.upper()})"
+            ev_form = f"Sıra: {et['sira']}. ({et['puan']} P) | Ort: {et['at_ort']:.2f}"
+            dep_form = f"Sıra: {dt['sira']}. ({dt['puan']} P) | Ort: {dt['at_ort']:.2f}"
+            kaynak = f"2026-2027 Gerçek Puan Tablosu ({gercek_lig.upper()})"
     elif ev_son and dep_son:
         ev_xg = max(0.3, ((ev_son["at_ort"] + dep_son["ye_ort"]) / 2) * 1.08)
         dep_xg = max(0.3, ((dep_son["at_ort"] + ev_son["ye_ort"]) / 2) * 0.95)
         ev_form = f"Son 5 Maç: {ev_son['form']} | Ort: {ev_son['at_ort']:.2f}"
         dep_form = f"Son 5 Maç: {dep_son['form']} | Ort: {dep_son['at_ort']:.2f}"
-        kaynak = f"✅ ESPN Son 6 Maç Gerçek Skor Geçmişi ({gercek_lig.upper()})"
+        kaynak = f"Son 6 Maç Gerçek Skor Geçmişi ({gercek_lig.upper()})"
     else:
         ev_xg, dep_xg = 1.45, 1.15
         ev_form, dep_form = "Bölgesel / Alt Lig", "Bölgesel / Alt Lig"
-        kaynak = f"ℹ️ Bölgesel lig baz istatistiği ({gercek_lig.upper()})"
+        kaynak = f"Bölgesel Lig Baz Analizi ({gercek_lig.upper()})"
 
     ev_g = [poisson.pmf(i, ev_xg) for i in range(6)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
     mat = np.outer(ev_g, dep_g)
 
+    # En Olası 3 Skor Tahmini
+    skorlar = []
+    for e in range(6):
+        for d in range(6):
+            skorlar.append((mat[e][d], f"{e}:{d}"))
+    skorlar.sort(reverse=True)
+    top3_skor = [s[1] for s in skorlar[:3]]
+
     ms1 = np.sum(np.tril(mat, -1)) * 100
     ms0 = np.sum(np.diag(mat)) * 100
     ms2 = np.sum(np.triu(mat, 1)) * 100
+
+    ust15 = (1 - sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 1)) * 100
     alt25 = sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 2) * 100
     ust25 = 100 - alt25
+    alt35 = sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 3) * 100
     kg = sum(mat[e][d] for e in range(1, 6) for d in range(1, 6)) * 100
 
     iy_m = np.outer([poisson.pmf(i, ev_xg * 0.45) for i in range(5)], [poisson.pmf(i, dep_xg * 0.45) for i in range(5)])
     y2_m = np.outer([poisson.pmf(i, ev_xg * 0.55) for i in range(5)], [poisson.pmf(i, dep_xg * 0.55) for i in range(5)])
 
     iy_05_ust = 100 - (iy_m[0][0] * 100)
-    iy_15_alt = sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d <= 1) * 100
-    iy_15_ust = 100 - iy_15_alt
+    iy_15_ust = (1 - sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d <= 1)) * 100
     iy_25_ust = sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d >= 3) * 100
     iy_kg_var = sum(iy_m[e][d] for e in range(1, 5) for d in range(1, 5)) * 100
     iy_diger = sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d >= 4) * 100
+    y2_05_ust = 100 - (y2_m[0][0] * 100)
 
     iht_1_2 = (np.sum(np.tril(iy_m, -1)) * np.sum(np.triu(y2_m, 2))) * 100
     iht_2_1 = (np.sum(np.triu(iy_m, 1)) * np.sum(np.tril(y2_m, -2))) * 100
 
+    # Dakika Aralıklarına Göre Gol Yoğunluğu Grafiği Verisi
+    dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
+    agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
+    ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
+    dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
+
+    # Canlı İstatistikler
     def stat_bul(t_obj, ad):
         for s in t_obj.get("statistics", []):
             if s.get("name") == ad:
@@ -171,12 +190,15 @@ def gercek_veri_ve_analiz(mac):
 
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
+        "ev_logo": ev_logo, "dep_logo": dep_logo, "top3_skor": top3_skor,
         "ev_form": ev_form, "dep_form": dep_form,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
-        "alt25": alt25, "ust25": ust25, "kg": kg,
-        "iy_05_ust": iy_05_ust, "iy_15_ust": iy_15_ust, "iy_15_alt": iy_15_alt,
+        "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "kg": kg,
+        "iy_05_ust": iy_05_ust, "iy_15_ust": iy_15_ust,
         "iy_25_ust": iy_25_ust, "iy_kg_var": iy_kg_var, "iy_diger": iy_diger,
-        "iht_1_2": iht_1_2, "iht_2_1": iht_2_1,
+        "y2_05_ust": y2_05_ust, "iht_1_2": iht_1_2, "iht_2_1": iht_2_1,
+        "dakika_araliklari": dakika_araliklari,
+        "ev_dk_yogunluk": ev_dk_yogunluk, "dep_dk_yogunluk": dep_dk_yogunluk,
         "ev_baski": ev_baski, "dep_baski": dep_baski, "ev_hak": ev_hak,
         "canli_ozet_ev": f"{int(ev_isb)} İsabetli Şut | {int(ev_sut)} Toplam Şut | {int(ev_kor)} Korner",
         "canli_ozet_dep": f"{int(dep_isb)} İsabetli Şut | {int(dep_sut)} Toplam Şut | {int(dep_kor)} Korner"
