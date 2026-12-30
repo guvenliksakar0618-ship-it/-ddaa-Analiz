@@ -87,20 +87,34 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         border-left: 6px solid #3b82f6;
     }
+    /* Manage app yazısını gizle */
+    div[class*="StatusWidget"], .viewerBadge_container__1QSob, footer {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    /* Manage app yerine sağ alt köşeye aynı boyutta FutXG AI butonu sabitle */
     div[data-testid="stPopover"] {
-        position: fixed;
-        bottom: 22px;
-        right: 24px;
-        z-index: 99999;
+        position: fixed !important;
+        bottom: 14px !important;
+        right: 16px !important;
+        width: auto !important;
+        z-index: 999999 !important;
     }
     div[data-testid="stPopover"] > button {
-        background: linear-gradient(135deg, #0f172a, #1d4ed8) !important;
+        background: #0f172a !important;
         color: #ffffff !important;
-        font-weight: 800 !important;
-        border-radius: 30px !important;
-        padding: 10px 22px !important;
-        border: 2px solid #60a5fa !important;
-        box-shadow: 0 8px 25px rgba(29, 78, 216, 0.45) !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        border-radius: 8px !important;
+        padding: 6px 14px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        border: 1px solid #334155 !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+    }
+    div[data-testid="stPopover"] > button:hover {
+        background: #1d4ed8 !important;
+        border-color: #60a5fa !important;
     }
 </style>
 """, unsafe_allow_html=True)
