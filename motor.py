@@ -125,8 +125,6 @@ def gunun_tum_maclarini_cek(tarih_str):
                 for m in res.json().get("events", []):
                     m_ad = m.get("name", "").lower()
                     if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
-                        if kod == "mys.1":
-                            m["league"] = {"name": "🇲🇾 Malezya Süper Ligi", "slug": "mys.1"}
                         maclar.append(m)
         except Exception:
             pass
@@ -325,15 +323,33 @@ def gercek_veri_ve_analiz(mac):
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
     dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
-    ev_baski, dep_baski = ev_xg * 0.85, dep_xg * 0.85
-    ev_ozet, dep_ozet = "Canlı Tempo Verisi", "Canlı Tempo Verisi"
+    dk_metin = str(mac.get("status", {}).get("type", {}).get("shortDetail", "45")).replace("'", "").strip()
+    if "İY" in dk_metin or "HT" in dk_metin:
+        oynanan_dk = 45
+    else:
+        rakamlar = "".join([c for c in dk_metin.split("+")[0] if c.isdigit()])
+        oynanan_dk = int(rakamlar) if rakamlar else 45
+    oynanan_dk = max(1, min(89, oynanan_dk))
+    kalan_oran = (90 - oynanan_dk) / 90.0
+
+    kalan_toplam_xg = (ev_xg + dep_xg) * kalan_oran
+    gercek_gol_beklentisi = (1 - np.exp(-kalan_toplam_xg)) * 100
+
+    ev_s = int(ev_t.get("score", 0)) if str(ev_t.get("score", 0)).isdigit() else 0
+    dep_s = int(dep_t.get("score", 0)) if str(dep_t.get("score", 0)).isdigit() else 0
+
+    ev_baski = ev_xg * (1.22 if ev_s < dep_s else 1.0)
+    dep_baski = dep_xg * (1.22 if dep_s < ev_s else 1.0)
+    ev_ozet = f"xG Gücü: {ev_xg:.2f} | Kalan Süre: {90 - oynanan_dk} dk"
+    dep_ozet = f"xG Gücü: {dep_xg:.2f} | Anlık Skor: {ev_s}-{dep_s}"
+
     for s in ev_t.get("statistics", []):
         if s.get("name") == "shotsOnTarget":
-            ev_baski = float(s.get("displayValue", 1)) * 0.65
+            ev_baski += float(s.get("displayValue", 0)) * 0.45
             ev_ozet = f"{s.get('displayValue')} İsabetli Şut"
     for s in dep_t.get("statistics", []):
         if s.get("name") == "shotsOnTarget":
-            dep_baski = float(s.get("displayValue", 1)) * 0.65
+            dep_baski += float(s.get("displayValue", 0)) * 0.45
             dep_ozet = f"{s.get('displayValue')} İsabetli Şut"
 
     toplam_b = ev_baski + dep_baski
@@ -355,5 +371,6 @@ def gercek_veri_ve_analiz(mac):
         "dakika_araliklari": dakika_araliklari,
         "ev_dk_yogunluk": ev_dk_yogunluk, "dep_dk_yogunluk": dep_dk_yogunluk,
         "ev_baski": ev_baski, "dep_baski": dep_baski, "ev_hak": ev_hak,
+        "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
