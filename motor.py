@@ -444,6 +444,24 @@ def gercek_veri_ve_analiz(mac):
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
     dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
+    h2h_faktoru = 1.0
+    if ev_son and dep_son:
+        h2h_ort_gol = (ev_son["h2h_ort"] + dep_son["h2h_ort"]) / 2
+        h2h_faktoru = max(0.85, min(1.25, 0.90 + (h2h_ort_gol * 0.06)))
+
+    ev_korner_ort = round(max(2.5, min(9.5, (3.2 + ev_xg * 1.65) * h2h_faktoru)), 1)
+    dep_korner_ort = round(max(2.0, min(8.5, (2.7 + dep_xg * 1.55) * h2h_faktoru)), 1)
+    toplam_korner_ort = round(ev_korner_ort + dep_korner_ort, 1)
+
+    ev_iy_korner = round(ev_korner_ort * 0.46, 1)
+    dep_iy_korner = round(dep_korner_ort * 0.46, 1)
+    toplam_iy_korner = round(ev_iy_korner + dep_iy_korner, 1)
+
+    korner_85_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(9))) * 100
+    korner_95_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(10))) * 100
+    korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
+    iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
+
     dk_metin = str(mac.get("status", {}).get("type", {}).get("shortDetail", "45")).replace("'", "").strip()
     if "İY" in dk_metin or "HT" in dk_metin:
         oynanan_dk = 45
@@ -520,6 +538,12 @@ def gercek_veri_ve_analiz(mac):
         "ev_form": ev_form, "dep_form": dep_form,
         "hakem_ad": hakem_ad, "hakem_analiz": hakem_analiz,
         "ev_11": ev_11, "dep_11": dep_11,
+        "ev_korner_ort": ev_korner_ort, "dep_korner_ort": dep_korner_ort,
+        "toplam_korner_ort": toplam_korner_ort,
+        "ev_iy_korner": ev_iy_korner, "dep_iy_korner": dep_iy_korner,
+        "toplam_iy_korner": toplam_iy_korner,
+        "korner_85_ust": korner_85_ust, "korner_95_ust": korner_95_ust,
+        "korner_105_ust": korner_105_ust, "iy_korner_45_ust": iy_korner_45_ust,
         "banko_ad": banko_ad, "banko_oran": banko_oran, "banko_neden": banko_neden,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
         "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "ust35": ust35, "kg": kg,
