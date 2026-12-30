@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
 st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
@@ -87,6 +87,14 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         border-left: 6px solid #3b82f6;
     }
+    .kombine-kart {
+        background: linear-gradient(135deg, #0f172a, #1e3a8a);
+        color: #ffffff;
+        border-radius: 16px;
+        padding: 20px 24px;
+        margin-bottom: 14px;
+        border: 2px solid #38bdf8;
+    }
     div[data-testid="stPopover"] {
         position: fixed !important;
         bottom: 58px !important;
@@ -116,6 +124,7 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
+
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk):
     with col:
         st.markdown(f"""
@@ -166,21 +175,24 @@ tarih_str = secilen_tarih.strftime("%Y%m%d")
 with st.spinner("Maç verileri yükleniyor..."):
     tum_maclar = gunun_tum_maclarini_cek(tarih_str)
 
+tum_maclar_filtreli = tum_maclar
 if arama_kelime:
-    tum_maclar = [
+    tum_maclar_filtreli = [
         m for m in tum_maclar
         if arama_kelime in m.get("name", "").lower() or arama_kelime in m.get("league", {}).get("name", "").lower()
     ]
 
-baslamamis_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "pre"]
-canli_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "in"]
-biten_maclar = [m for m in tum_maclar if m["status"]["type"]["state"] == "post"]
+baslamamis_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "pre"]
+canli_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "in"]
+biten_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "post"]
 
-sekme1, sekme2, sekme3 = st.tabs([
+sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"📅 Günün Bülteni ({len(baslamamis_maclar)})",
+    "🎫 GünLük Banko 4 Lü Kombine",
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
+
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte henüz başlamamış maç bulunmuyor.")
@@ -241,7 +253,7 @@ with sekme1:
         st.markdown(f"""
         <div class="banko-kart">
             <div>
-                <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 YAPAY ZEKA BANKO TERCİH</div>
+                <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 YAPAY ZEKA BANKO TERCİH • <span style="color:#fde68a;">{sonuc['banko_etiket']}</span></div>
                 <div style="font-size:24px; font-weight:900; margin:4px 0;">{sonuc['banko_ad']}</div>
                 <div style="font-size:13px; color:#d1fae5;">{sonuc['banko_neden']}</div>
             </div>
@@ -251,6 +263,7 @@ with sekme1:
             </div>
         </div>
         """, unsafe_allow_html=True)
+
         ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
         en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
 
@@ -330,6 +343,50 @@ with sekme1:
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 
 with sekme2:
+    st.markdown("### 🎫 GünLük Banko 4 Lü Kombine")
+    su_an_tr = datetime.utcnow() + timedelta(hours=3)
+    saat_10_gecti = su_an_tr.hour >= 10 or secilen_tarih.strftime("%Y%m%d") != su_an_tr.strftime("%Y%m%d")
+
+    if not saat_10_gecti:
+        st.warning(f"⏰ **GünLük Banko 4 Lü Kombine** her gün sabah **10:00 (TSİ)** itibarıyla akşam **18:00 ve sonrasında** başlayan maçlar için otomatik yayınlanır. (Şu an saat: {su_an_tr.strftime('%H:%M')})")
+    else:
+        aksam_adaylari = []
+        for m in tum_maclar:
+            _, s_tr, _ = tr_tarih_saat_bul(m)
+            if s_tr >= "18:00":
+                analiz_k = gercek_veri_ve_analiz(m, hizli_mod=True)
+                aksam_adaylari.append((analiz_k["banko_oran"], s_tr, m, analiz_k))
+
+        aksam_adaylari.sort(key=lambda x: x[0], reverse=True)
+        secilen_4lu = aksam_adaylari[:4]
+
+        if not secilen_4lu:
+            st.info("Bu tarihte saat 18:00 ve sonrasında başlayan uygun maç bulunamadı.")
+        else:
+            st.success(f"✅ Sabah 10:00 Otomatik Bülten Taraması Tamamlandı • Saat **18:00 ve sonrasında** başlayan en yüksek güven puanlı **4 Banko Maç** seçildi:")
+            toplam_guven = 1.0
+            for idx, (oran_p, saat_m, m_obj, an_obj) in enumerate(secilen_4lu, 1):
+                toplam_guven *= (oran_p / 100.0)
+                lig_k = m_obj.get("league", {}).get("name", "Lig")
+                st.markdown(f"""
+                <div class="kombine-kart">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+                        <div>
+                            <span style="background:#38bdf8; color:#0f172a; padding:3px 10px; border-radius:8px; font-weight:900; font-size:12px;">MAÇ #{idx} • 🕒 {saat_m} (TSİ)</span>
+                            <span style="color:#cbd5e1; font-size:12px; font-weight:700; margin-left:8px;">🏆 {lig_k}</span>
+                            <div style="font-size:20px; font-weight:900; margin-top:6px;">⚽ {m_obj['name']}</div>
+                            <div style="font-size:15px; color:#34d399; font-weight:800; margin-top:4px;">💎 Banko Tercih: {an_obj['banko_ad']}</div>
+                            <div style="font-size:12px; color:#e2e8f0; margin-top:2px;">{an_obj['banko_neden']}</div>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.12); padding:10px 18px; border-radius:12px; text-align:center;">
+                            <div style="font-size:11px; color:#93c5fd; font-weight:700;">GÜVEN</div>
+                            <div style="font-size:24px; font-weight:900; color:#ffffff;">%{oran_p:.1f}</div>
+                        </div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+with sekme3:
     st.subheader("🔴 Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
         st.rerun()
@@ -350,7 +407,7 @@ with sekme2:
             gol_b = c_sonuc["gol_beklentisi"]
             canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
 
-with sekme3:
+with sekme4:
     st.subheader("🏁 SONUÇLANAN MAÇLAR")
     if not biten_maclar:
         st.info("Bu tarihte henüz sonuçlanmış maç bulunmuyor.")
@@ -375,9 +432,10 @@ with sekme3:
                 </div>
             </div>
             """, unsafe_allow_html=True)
+
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın hava durumunu, korner ve gol analizini veya yüklediğin kupon görsellerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın hava durumunu, korner ve gol analizini, **GünLük Banko 4 Lü Kombine** kuponunu veya yüklediğin kupon görsellerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -451,3 +509,5 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
+
+
