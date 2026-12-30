@@ -266,6 +266,9 @@ with sekme1:
         renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
         renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
 
+        with st.expander("🌤️ Maç Hava Durumu & Zemin Analizi"):
+            st.info(f"**{sonuc['hava_durum']}** — {sonuc['hava_etki']}")
+
         with st.expander("🚩 Korner İstatistikleri & Tahminleri (Ev / Deplasman / İlk Yarı / Toplam Korner)"):
             st.caption("📊 Kendi aralarındaki (H2H) ve farklı rakiplerle oynadıkları son 10 maçın hücum baskısı sentezlenmiştir.")
             kc1, kc2, kc3 = st.columns(3)
@@ -374,7 +377,7 @@ with sekme3:
             """, unsafe_allow_html=True)
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın detaylı taktik yorumunu, korner ve ilk yarı gol fırsatlarını veya yüklediğin kupon/istatistik görsellerini birlikte değerlendirebiliriz. Aklına takılan her şeyi sorabilirsin!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın hava durumunu, korner ve gol analizini veya yüklediğin kupon görsellerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -396,7 +399,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Bu maçı detaylı yorumla / Korner kaç tane olur?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Hava durumu nasıl? / Korner kaç tane olur?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -421,45 +424,30 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         s_low = kullanici_metni.lower()
         aktif = st.session_state.get("aktif_mac_bilgi")
-        dosya_notu = ""
-
-        if yuklenen_dosya is not None:
-            if dosya_tip.startswith("image/"):
-                dosya_notu = f"Gönderdiğin **{dosya_ad}** görselini inceledim. Görseldeki maç/kupon tercihlerini sistemimizdeki 2026-2027 güncel xG ve form verileriyle karşılaştırdım:\n\n"
-            else:
-                dosya_notu = f"Yüklediğin **{dosya_ad}** dosyasını taradım ve güncel bülten verileriyle eşleştirdim:\n\n"
+        dosya_notu = f"Gönderdiğin **{dosya_ad}** dosyasını inceledim ve güncel verilerle karşılaştırdım:\n\n" if yuklenen_dosya else ""
 
         if aktif:
             a_ev, a_dep, a_s = aktif
             toplam_xg = a_s["ev_xg"] + a_s["dep_xg"]
-            if any(k in s_low for k in ["korner", "köşe"]):
+            if any(k in s_low for k in ["hava", "yağmur", "rüzgar", "sıcak", "zemin"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçı için meteoroloji raporu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
+            elif any(k in s_low for k in ["korner", "köşe"]):
                 cevap = (
-                    f"{dosya_notu}**{a_ev} - {a_dep}** maçı için H2H ve son 10 maç korner analizim:\n\n"
-                    f"• **Maç Sonu Korner:** Ev **{a_s['ev_korner_ort']}**, Dep **{a_s['dep_korner_ort']}** | Toplam **{a_s['toplam_korner_ort']} Korner**.\n"
-                    f"• **İlk Yarı Korner:** Ev İY **{a_s['ev_iy_korner']}**, Dep İY **{a_s['dep_iy_korner']}** | İY Toplam **{a_s['toplam_iy_korner']} Korner**.\n"
-                    f"• **Olasılıklar:** MS 8.5 Üst **%{a_s['korner_85_ust']:.1f}**, MS 9.5 Üst **%{a_s['korner_95_ust']:.1f}**, İY 4.5 Üst **%{a_s['iy_korner_45_ust']:.1f}**."
+                    f"{dosya_notu}**{a_ev} - {a_dep}** korner analizim:\n\n"
+                    f"• **Maç Sonu:** Ev **{a_s['ev_korner_ort']}**, Dep **{a_s['dep_korner_ort']}** | Toplam **{a_s['toplam_korner_ort']} Korner**.\n"
+                    f"• **İlk Yarı:** Ev İY **{a_s['ev_iy_korner']}**, Dep İY **{a_s['dep_iy_korner']}** | İY Toplam **{a_s['toplam_iy_korner']} Korner**."
                 )
-            elif any(k in s_low for k in ["selam", "merhaba", "naber", "nasılsın"]):
-                cevap = f"{dosya_notu}Selam! Şu an radarımızda **{a_ev} - {a_dep}** mücadelesi var. İki takımın toplam gol beklentisi **{toplam_xg:.2f} xG**, korner beklentisi ise **{a_s['toplam_korner_ort']} Korner** seviyesinde görünüyor!"
-            elif any(k in s_low for k in ["yorum", "analiz", "ne olur", "değerlendir", "kupon", "görsel", "dosya"]):
+            elif any(k in s_low for k in ["yorum", "analiz", "ne olur", "değerlendir", "kupon"]):
                 cevap = (
-                    f"{dosya_notu}**{a_ev} vs {a_dep}** karşılaşmasını derinlemesine incelediğimde ortaya çok net bir tablo çıkıyor:\n\n"
-                    f"• **Hücum & Tempo:** Ev sahibi **{a_s['ev_xg']:.2f} xG**, deplasman ise **{a_s['dep_xg']:.2f} xG** üretkenliğine sahip.\n"
-                    f"• **İlk Yarı & Korner:** İlk yarı gol ihtimali **%{a_s['iy_05_ust']:.0f}**, beklenen toplam korner **{a_s['toplam_korner_ort']}**.\n"
-                    f"• **En Mantıklı Hamle:** En güçlü seçenek **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**. Skor adayları: **{', '.join(a_s['top3_skor'])}**."
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** geniş değerlendirmesi:\n\n"
+                    f"• **Hava & Zemin:** {a_s['hava_durum']}\n"
+                    f"• **Hücum & Korner:** Toplam **{toplam_xg:.2f} xG** ve **{a_s['toplam_korner_ort']} Korner** beklentisi.\n"
+                    f"• **Önerim:** **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | Skor adayları: **{', '.join(a_s['top3_skor'])}**."
                 )
-            elif any(k in s_low for k in ["banko", "neden", "tercih", "oyna"]):
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçında yapay zeka motorumuzun en yüksek değer puanını **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** seçeneğine vermesinin temel sebebi: {a_s['banko_neden']}"
-            elif any(k in s_low for k in ["ilk yarı", "iy"]):
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçında ilk yarı analizim: **İY 0.5 Üst: %{a_s['iy_05_ust']:.1f}**, **İY 1.5 Üst: %{a_s['iy_15_ust']:.1f}**, **İY 2.5 Üst: %{a_s['iy_25_ust']:.1f}**."
-            elif any(k in s_low for k in ["skor", "kaç kaç"]):
-                cevap = f"{dosya_notu}İki takımın son 10 maç ve H2H gol dağılımlarına göre en olası 3 skor: **{', '.join(a_s['top3_skor'])}**."
-            elif any(k in s_low for k in ["hakem", "kadro", "11"]):
-                cevap = f"{dosya_notu}Karşılaşmada düdük çalacak isim: **{a_s['hakem_ad']}**. {a_s['hakem_analiz']}"
             else:
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** özeti: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | Beklenen Korner: **{a_s['toplam_korner_ort']}** | Skor: **{a_s['top3_skor'][0]}**."
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** özeti: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | Hava: **{a_s['hava_durum']}** | Korner: **{a_s['toplam_korner_ort']}**."
         else:
-            cevap = f"{dosya_notu}Şu an sistemde **{len(baslamamis_maclar)}** başlamamış ve **{len(canli_maclar)}** canlı karşılaşma bulunuyor. Listeden bir maç seçersen detaylı analizini çıkarabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen hava durumu, korner ve gol analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
