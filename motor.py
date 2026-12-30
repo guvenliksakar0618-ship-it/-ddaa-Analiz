@@ -224,7 +224,6 @@ def mac_kadro_ve_hakem_cek(mac_obj):
     hakem_analiz = "Orta tempolu yönetim beklentisi (Maç başlangıcına yakın güncellenir)"
     ev_11, dep_11 = [], []
 
-    # ESPN Summary üzerinden gerçek İlk 11 ve Hakem Verisi
     if not mac_id.startswith("mk_") and lig_kodu != "all":
         url = f"{ESPN_BASE}{lig_kodu}/summary?event={mac_id}"
         try:
@@ -257,6 +256,7 @@ def mac_kadro_ve_hakem_cek(mac_obj):
         dep_11 = ["İlk 11 kadroları maç başlama saatine 45-60 dk kala federasyon tarafından resmen açıklanır."]
 
     return hakem_ad, hakem_analiz, ev_11, dep_11
+
 def puan_tablosu_cek(lig_kodu):
     if not lig_kodu or lig_kodu == "all":
         return {}
@@ -282,7 +282,6 @@ def puan_tablosu_cek(lig_kodu):
     except Exception:
         pass
     return tablo
-
 def gercek_veri_ve_analiz(mac):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -368,7 +367,6 @@ def gercek_veri_ve_analiz(mac):
     dep_g = [poisson.pmf(i, dep_xg) for i in range(6)]
     mat = np.outer(ev_g, dep_g)
 
-    # Geniş Skor Tahmini Matrisi (1:1, 2:2, 3:3, 2:1, 1:2, 0:0, 3:1, 3:2, 1:3, 2:3 vb. çeşitlilik)
     mat_skor = mat.copy()
     mat_skor[1][0] *= 0.78
     mat_skor[0][1] *= 0.78
@@ -402,7 +400,6 @@ def gercek_veri_ve_analiz(mac):
     dep_15_ust = (1 - (dep_g[0] + dep_g[1])) * 100
     dep_25_ust = (1 - (dep_g[0] + dep_g[1] + dep_g[2])) * 100
 
-    # H2H ve Son 10 Maç Temposuna Göre Özelleştirilmiş İlk Yarı Olasılıkları
     iy_ev_g = [poisson.pmf(i, ev_xg * iy_tempo_carpan) for i in range(5)]
     iy_dep_g = [poisson.pmf(i, dep_xg * iy_tempo_carpan) for i in range(5)]
     iy_m = np.outer(iy_ev_g, iy_dep_g)
@@ -442,7 +439,6 @@ def gercek_veri_ve_analiz(mac):
     ]
     en_iyi = max(banko_havuzu, key=lambda x: x[1] * x[2])
     banko_ad, banko_oran, _, banko_neden = en_iyi
-
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
@@ -455,27 +451,65 @@ def gercek_veri_ve_analiz(mac):
         rakamlar = "".join([c for c in dk_metin.split("+")[0] if c.isdigit()])
         oynanan_dk = int(rakamlar) if rakamlar else 45
     oynanan_dk = max(1, min(89, oynanan_dk))
-    kalan_oran = (90 - oynanan_dk) / 90.0
-
-    kalan_toplam_xg = (ev_xg + dep_xg) * kalan_oran
-    gercek_gol_beklentisi = (1 - np.exp(-kalan_toplam_xg)) * 100
+    kalan_dk = 90 - oynanan_dk
+    kalan_oran = kalan_dk / 90.0
 
     ev_s = int(ev_t.get("score", 0)) if str(ev_t.get("score", 0)).isdigit() else 0
     dep_s = int(dep_t.get("score", 0)) if str(dep_t.get("score", 0)).isdigit() else 0
+    toplam_atilan = ev_s + dep_s
 
-    ev_baski = ev_xg * (1.22 if ev_s < dep_s else 1.0)
-    dep_baski = dep_xg * (1.22 if dep_s < ev_s else 1.0)
-    ev_ozet = f"xG Gücü: {ev_xg:.2f} | Kalan Süre: {90 - oynanan_dk} dk"
-    dep_ozet = f"xG Gücü: {dep_xg:.2f} | Anlık Skor: {ev_s}-{dep_s}"
+    canli_sut_ev, canli_sut_dep = 0, 0
+    canli_korner_ev, canli_korner_dep = 0, 0
+    mac_id_str = str(mac.get("id", ""))
+    if mac_id_str.startswith("mk_"):
+        raw_id = mac_id_str.replace("mk_", "")
+        mk_st_host = "https://vd." + "mackolik" + ".com"
+        mk_st_ref = "https://www." + "mackolik" + ".com/"
+        try:
+            st_url = f"{mk_st_host}/matchdetails?id={raw_id}"
+            st_res = requests.get(st_url, headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
+            if st_res.status_code == 200:
+                st_data = st_res.json().get("st", {})
+                if isinstance(st_data, dict):
+                    canli_sut_ev = int(st_data.get("sot1", 0) or st_data.get("st1", 0) or 0)
+                    canli_sut_dep = int(st_data.get("sot2", 0) or st_data.get("st2", 0) or 0)
+                    canli_korner_ev = int(st_data.get("c1", 0) or 0)
+                    canli_korner_dep = int(st_data.get("c2", 0) or 0)
+        except Exception:
+            pass
 
     for s in ev_t.get("statistics", []):
         if s.get("name") == "shotsOnTarget":
-            ev_baski += float(s.get("displayValue", 0)) * 0.45
-            ev_ozet = f"{s.get('displayValue')} İsabetli Şut"
+            canli_sut_ev = int(float(s.get("displayValue", 0)))
+        elif s.get("name") == "wonCorners":
+            canli_korner_ev = int(float(s.get("displayValue", 0)))
     for s in dep_t.get("statistics", []):
         if s.get("name") == "shotsOnTarget":
-            dep_baski += float(s.get("displayValue", 0)) * 0.45
-            dep_ozet = f"{s.get('displayValue')} İsabetli Şut"
+            canli_sut_dep = int(float(s.get("displayValue", 0)))
+        elif s.get("name") == "wonCorners":
+            canli_korner_dep = int(float(s.get("displayValue", 0)))
+
+    tempo_katsayi = 1.0
+    if toplam_atilan == 0 and oynanan_dk >= 35:
+        tempo_katsayi = 0.68
+    elif toplam_atilan >= 2:
+        tempo_katsayi = 1.38
+    elif toplam_atilan == 1:
+        tempo_katsayi = 1.15
+
+    sut_etkisi = (canli_sut_ev + canli_sut_dep) * 0.08 + (canli_korner_ev + canli_korner_dep) * 0.03
+    kalan_toplam_xg = ((ev_xg + dep_xg) * kalan_oran * tempo_katsayi) + (sut_etkisi * kalan_oran)
+    gercek_gol_beklentisi = min(96.0, max(12.0, (1 - np.exp(-kalan_toplam_xg)) * 100))
+
+    ev_baski = (ev_xg * (1.28 if ev_s < dep_s else 1.0)) + (canli_sut_ev * 0.45) + (canli_korner_ev * 0.15)
+    dep_baski = (dep_xg * (1.28 if dep_s < ev_s else 1.0)) + (canli_sut_dep * 0.45) + (canli_korner_dep * 0.15)
+
+    if canli_sut_ev > 0 or canli_sut_dep > 0 or canli_korner_ev > 0 or canli_korner_dep > 0:
+        ev_ozet = f"🎯 İsabetli Şut: {canli_sut_ev} | 🚩 Korner: {canli_korner_ev}"
+        dep_ozet = f"🎯 İsabetli Şut: {canli_sut_dep} | 🚩 Korner: {canli_korner_dep}"
+    else:
+        ev_ozet = f"Canlı xG: {ev_xg * tempo_katsayi:.2f} | Kalan: {kalan_dk} dk"
+        dep_ozet = f"Canlı xG: {dep_xg * tempo_katsayi:.2f} | Tempo Katsayısı: {tempo_katsayi:.2f}x"
 
     toplam_b = ev_baski + dep_baski
     ev_hak = (ev_baski / toplam_b * 100) if toplam_b > 0 else 50.0
