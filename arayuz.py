@@ -124,7 +124,6 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
-
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk):
     with col:
         st.markdown(f"""
@@ -192,7 +191,6 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
-
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte henüz başlamamış maç bulunmuyor.")
@@ -263,7 +261,6 @@ with sekme1:
             </div>
         </div>
         """, unsafe_allow_html=True)
-
         ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
         en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
 
@@ -344,30 +341,51 @@ with sekme1:
 
 with sekme2:
     st.markdown("### 🎫 GünLük Banko 4 Lü Kombine")
+    st.caption("🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig • 🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship • 🇵🇹 Portekiz Premier Lig • 🇹🇷 Türkiye Süper Lig")
     su_an_tr = datetime.utcnow() + timedelta(hours=3)
     saat_10_gecti = su_an_tr.hour >= 10 or secilen_tarih.strftime("%Y%m%d") != su_an_tr.strftime("%Y%m%d")
 
+    def hedef_lig_mi(mac_obj):
+        slug = (mac_obj.get("league") or {}).get("slug", "").lower()
+        l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
+        if slug in ("eng.1", "eng.2", "por.1", "tur.1"):
+            return True
+        if ("ingiltere" in l_ad or "england" in l_ad) and ("premier" in l_ad or "championship" in l_ad):
+            return True
+        if ("portekiz" in l_ad or "portugal" in l_ad) and ("premier" in l_ad or "primeira" in l_ad or "1. lig" in l_ad):
+            return True
+        if ("türkiye" in l_ad or "turkey" in l_ad) and ("süper" in l_ad or "super" in l_ad):
+            return True
+        return False
+
     if not saat_10_gecti:
-        st.warning(f"⏰ **GünLük Banko 4 Lü Kombine** her gün sabah **10:00 (TSİ)** itibarıyla akşam **18:00 ve sonrasında** başlayan maçlar için otomatik yayınlanır. (Şu an saat: {su_an_tr.strftime('%H:%M')})")
+        st.warning(f"⏰ **GünLük Banko 4 Lü Kombine** her gün sabah **10:00 (TSİ)** itibarıyla **İngiltere Premier Lig, İngiltere Championship, Portekiz Premier Lig ve Türkiye Süper Lig** maçları arasından (saat 18:00 ve sonrası) otomatik yayınlanır. (Şu an saat: {su_an_tr.strftime('%H:%M')})")
     else:
         aksam_adaylari = []
+        gun_ici_yedekler = []
         for m in tum_maclar:
+            if not hedef_lig_mi(m):
+                continue
             _, s_tr, _ = tr_tarih_saat_bul(m)
+            analiz_k = gercek_veri_ve_analiz(m, hizli_mod=True)
             if s_tr >= "18:00":
-                analiz_k = gercek_veri_ve_analiz(m, hizli_mod=True)
                 aksam_adaylari.append((analiz_k["banko_oran"], s_tr, m, analiz_k))
+            elif m["status"]["type"]["state"] == "pre":
+                gun_ici_yedekler.append((analiz_k["banko_oran"], s_tr, m, analiz_k))
 
         aksam_adaylari.sort(key=lambda x: x[0], reverse=True)
+        gun_ici_yedekler.sort(key=lambda x: x[0], reverse=True)
+
         secilen_4lu = aksam_adaylari[:4]
+        if len(secilen_4lu) < 4:
+            secilen_4lu.extend(gun_ici_yedekler[:(4 - len(secilen_4lu))])
 
         if not secilen_4lu:
-            st.info("Bu tarihte saat 18:00 ve sonrasında başlayan uygun maç bulunamadı.")
+            st.info("Bu tarihte İngiltere Premier Lig, İngiltere Championship, Portekiz Premier Lig veya Türkiye Süper Lig bülteninde uygun maç bulunamadı.")
         else:
-            st.success(f"✅ Sabah 10:00 Otomatik Bülten Taraması Tamamlandı • Saat **18:00 ve sonrasında** başlayan en yüksek güven puanlı **4 Banko Maç** seçildi:")
-            toplam_guven = 1.0
+            st.success(f"✅ Sabah 10:00 Elit Lig Taraması Tamamlandı • **İngiltere Premier, Championship, Portekiz Premier ve Türkiye Süper Lig** maçlarından en yüksek güven puanlı **{len(secilen_4lu)} Banko Maç** seçildi:")
             for idx, (oran_p, saat_m, m_obj, an_obj) in enumerate(secilen_4lu, 1):
-                toplam_guven *= (oran_p / 100.0)
-                lig_k = m_obj.get("league", {}).get("name", "Lig")
+                lig_k = m_obj.get("league", {}).get("name", "Elit Lig")
                 st.markdown(f"""
                 <div class="kombine-kart">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
@@ -385,7 +403,6 @@ with sekme2:
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
-
 with sekme3:
     st.subheader("🔴 Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
@@ -509,5 +526,6 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
+
 
 
