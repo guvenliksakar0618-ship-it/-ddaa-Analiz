@@ -94,26 +94,24 @@ st.markdown("""
         width: auto !important;
         z-index: 999999 !important;
     }
-    div[data-testid="stPopover"] > button {
-        background: #2563eb !important;
-        background-color: #2563eb !important;
+    div[data-testid="stPopover"] button {
+        background-color: #1d4ed8 !important;
+        background: #1d4ed8 !important;
         border: 2px solid #93c5fd !important;
         border-radius: 10px !important;
         padding: 6px 16px !important;
-        height: 36px !important;
-        min-height: 36px !important;
-        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        box-shadow: 0 6px 18px rgba(29, 78, 216, 0.45) !important;
     }
-    div[data-testid="stPopover"] > button p,
-    div[data-testid="stPopover"] > button span,
-    div[data-testid="stPopover"] > button div {
-        color: #ff1e1e !important;
+    div[data-testid="stPopover"] button * {
+        color: #ff2a2a !important;
+        fill: #ff2a2a !important;
         font-weight: 900 !important;
         font-size: 14px !important;
-        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6) !important;
     }
-    div[data-testid="stPopover"] > button:hover {
-        background: #1d4ed8 !important;
+    div[data-testid="stPopover"] button:hover {
+        background-color: #1e40af !important;
         border-color: #ffffff !important;
     }
 </style>
@@ -357,11 +355,11 @@ with sekme3:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Merhaba! Ben **FutXG Ai**. Seçtiğin maçın analizi, banko tercihi, ilk yarı gol ihtimalleri veya skor tahminleri hakkında bana istediğini sorabilirsin."}
+        {"rol": "ai", "icerik": "Merhaba! Ben **FutXG Ai Sohbet**. Seçtiğin maçın analizi, banko tercihi, ilk yarı gol ihtimalleri veya skor tahminleri hakkında bana istediğini sorabilirsin."}
     ]
 
-with st.popover("🤖 FutXG Ai"):
-    st.markdown("### 🤖 FutXG Ai Sohbet Kanalı")
+with st.popover("🤖 FutXG Ai Sohbet"):
+    st.markdown("### 🤖 FutXG Ai Sohbet")
     sohbet_kutusu = st.container(height=280)
     with sohbet_kutusu:
         for msg in st.session_state["ai_mesajlar"]:
