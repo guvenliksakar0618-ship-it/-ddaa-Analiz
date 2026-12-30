@@ -1,7 +1,12 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
-from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul, kadin_maci_mi
+from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
+
+def kadin_maci_mi(metin):
+    m = str(metin).lower()
+    yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
+    return any(k in m for k in yasakli)
 
 st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
 
@@ -172,13 +177,18 @@ with col_ust2:
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 
 with st.spinner("Maç verileri yükleniyor..."):
-    tum_maclar = gunun_tum_maclarini_cek(tarih_str)
+    tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
+
+tum_maclar = [
+    m for m in tum_maclar_ham
+    if not kadin_maci_mi(f"{m.get('name', '')} {(m.get('league') or {}).get('name', '')} {(m.get('league') or {}).get('slug', '')}")
+]
 
 tum_maclar_filtreli = tum_maclar
 if arama_kelime:
     tum_maclar_filtreli = [
         m for m in tum_maclar
-        if arama_kelime in m.get("name", "").lower() or arama_kelime in m.get("league", {}).get("name", "").lower()
+        if arama_kelime in m.get("name", "").lower() or arama_kelime in (m.get("league") or {}).get("name", "").lower()
     ]
 
 baslamamis_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "pre"]
@@ -198,7 +208,7 @@ with sekme1:
         secenekler = {}
         for m in baslamamis_maclar:
             _, saat_tr, _ = tr_tarih_saat_bul(m)
-            l_ad = m.get("league", {}).get("name", "")
+            l_ad = (m.get("league") or {}).get("name", "")
             etiket = f"[🕒 {saat_tr}] {m['name']} ({l_ad})" if l_ad else f"[🕒 {saat_tr}] {m['name']}"
             secenekler[etiket] = m
 
@@ -211,7 +221,7 @@ with sekme1:
 
         ev = ev_t["team"]["displayName"]
         dep = dep_t["team"]["displayName"]
-        lig_baslik = mac.get("league", {}).get("name", "Lig")
+        lig_baslik = (mac.get("league") or {}).get("name", "Lig")
         _, mac_saat, _ = tr_tarih_saat_bul(mac)
 
         sonuc = gercek_veri_ve_analiz(mac)
@@ -387,7 +397,7 @@ with sekme2:
         else:
             st.success(f"✅ Sabah 10:00 Elit Lig Taraması Tamamlandı • **İngiltere Premier, Championship, Portekiz Premier ve Türkiye Süper Lig** maçlarından en yüksek güven puanlı **{len(secilen_4lu)} Banko Maç** seçildi:")
             for idx, (oran_p, saat_m, m_obj, an_obj) in enumerate(secilen_4lu, 1):
-                lig_k = m_obj.get("league", {}).get("name", "Elit Lig")
+                lig_k = (m_obj.get("league") or {}).get("name", "Elit Lig")
                 st.markdown(f"""
                 <div class="kombine-kart">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
@@ -420,7 +430,7 @@ with sekme3:
             c_ev, c_dep = c_ev_t["team"]["displayName"], c_dep_t["team"]["displayName"]
             c_skor = f"{c_ev_t.get('score', '0')} - {c_dep_t.get('score', '0')}"
             c_dk = cm["status"]["type"]["shortDetail"]
-            c_lig = cm.get("league", {}).get("name", "Canlı Lig")
+            c_lig = (cm.get("league") or {}).get("name", "Canlı Lig")
             c_sonuc = gercek_veri_ve_analiz(cm)
             ev_h = c_sonuc["ev_hak"]
             gol_b = c_sonuc["gol_beklentisi"]
@@ -437,7 +447,7 @@ with sekme4:
             b_dep_t = b_comp["competitors"][1] if b_comp["competitors"][1]["homeAway"] == "away" else b_comp["competitors"][0]
             b_ev, b_dep = b_ev_t["team"]["displayName"], b_dep_t["team"]["displayName"]
             ev_skor, dep_skor = b_ev_t.get("score", "0"), b_dep_t.get("score", "0")
-            b_lig = bm.get("league", {}).get("name", "Lig")
+            b_lig = (bm.get("league") or {}).get("name", "Lig")
             _, b_saat, _ = tr_tarih_saat_bul(bm)
 
             st.markdown(f"""
