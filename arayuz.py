@@ -266,6 +266,26 @@ with sekme1:
         renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
         renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
 
+        with st.expander("🚩 Korner İstatistikleri & Tahminleri (Ev / Deplasman / İlk Yarı / Toplam Korner)"):
+            st.caption("📊 Kendi aralarındaki (H2H) ve farklı rakiplerle oynadıkları son 10 maçın hücum baskısı sentezlenmiştir.")
+            kc1, kc2, kc3 = st.columns(3)
+            kc1.metric(f"🏠 Ev Sahibi Korner ({ev})", f"{sonuc['ev_korner_ort']} Korner")
+            kc2.metric(f"✈️ Deplasman Korner ({dep})", f"{sonuc['dep_korner_ort']} Korner")
+            kc3.metric("🚩 Maç Sonu Toplam Korner", f"{sonuc['toplam_korner_ort']} Korner")
+
+            st.divider()
+            ik1, ik2, ik3 = st.columns(3)
+            ik1.metric("🏠 Ev İlk Yarı Korner", f"{sonuc['ev_iy_korner']} Korner")
+            ik2.metric("✈️ Dep İlk Yarı Korner", f"{sonuc['dep_iy_korner']} Korner")
+            ik3.metric("⏱️ İlk Yarı Toplam Korner", f"{sonuc['toplam_iy_korner']} Korner")
+
+            st.divider()
+            ko1, ko2, ko3, ko4 = st.columns(4)
+            ko1.metric("İY 4.5 Korner ÜST", f"%{sonuc['iy_korner_45_ust']:.1f}")
+            ko2.metric("MS 8.5 Korner ÜST", f"%{sonuc['korner_85_ust']:.1f}")
+            ko3.metric("MS 9.5 Korner ÜST", f"%{sonuc['korner_95_ust']:.1f}")
+            ko4.metric("MS 10.5 Korner ÜST", f"%{sonuc['korner_105_ust']:.1f}")
+
         with st.expander("⏱️ Detaylı İlk Yarı & Takım Gol İstatistikleri (2Y 0.5 Üst / Ev & Dep İY-MS Üst)"):
             d1, d2, d3, d4, d5 = st.columns(5)
             d1.metric("2Y 0.5 ÜST", f"%{sonuc['y2_05_ust']:.1f}")
@@ -354,7 +374,7 @@ with sekme3:
             """, unsafe_allow_html=True)
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın detaylı taktik yorumunu, ilk yarı gol fırsatlarını veya yüklediğin kupon/istatistik görsellerini birlikte değerlendirebiliriz. Aklına takılan her şeyi sorabilirsin!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın detaylı taktik yorumunu, korner ve ilk yarı gol fırsatlarını veya yüklediğin kupon/istatistik görsellerini birlikte değerlendirebiliriz. Aklına takılan her şeyi sorabilirsin!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -376,7 +396,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Bu maçı detaylı yorumla / Kuponuma ne dersin?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Bu maçı detaylı yorumla / Korner kaç tane olur?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -412,31 +432,34 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         if aktif:
             a_ev, a_dep, a_s = aktif
             toplam_xg = a_s["ev_xg"] + a_s["dep_xg"]
-            if any(k in s_low for k in ["selam", "merhaba", "naber", "nasılsın"]):
-                cevap = f"{dosya_notu}Selam! Şu an radarımızda **{a_ev} - {a_dep}** mücadelesi var. İki takımın toplam gol beklentisi **{toplam_xg:.2f} xG** seviyesinde görünüyor. İstersen bu maçın ilk yarı temposunu, skor senaryolarını veya banko tercihini birlikte masaya yatıralım!"
+            if any(k in s_low for k in ["korner", "köşe"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** maçı için H2H ve son 10 maç korner analizim:\n\n"
+                    f"• **Maç Sonu Korner:** Ev **{a_s['ev_korner_ort']}**, Dep **{a_s['dep_korner_ort']}** | Toplam **{a_s['toplam_korner_ort']} Korner**.\n"
+                    f"• **İlk Yarı Korner:** Ev İY **{a_s['ev_iy_korner']}**, Dep İY **{a_s['dep_iy_korner']}** | İY Toplam **{a_s['toplam_iy_korner']} Korner**.\n"
+                    f"• **Olasılıklar:** MS 8.5 Üst **%{a_s['korner_85_ust']:.1f}**, MS 9.5 Üst **%{a_s['korner_95_ust']:.1f}**, İY 4.5 Üst **%{a_s['iy_korner_45_ust']:.1f}**."
+                )
+            elif any(k in s_low for k in ["selam", "merhaba", "naber", "nasılsın"]):
+                cevap = f"{dosya_notu}Selam! Şu an radarımızda **{a_ev} - {a_dep}** mücadelesi var. İki takımın toplam gol beklentisi **{toplam_xg:.2f} xG**, korner beklentisi ise **{a_s['toplam_korner_ort']} Korner** seviyesinde görünüyor!"
             elif any(k in s_low for k in ["yorum", "analiz", "ne olur", "değerlendir", "kupon", "görsel", "dosya"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} vs {a_dep}** karşılaşmasını derinlemesine incelediğimde ortaya çok net bir tablo çıkıyor:\n\n"
-                    f"• **Hücum & Tempo:** Ev sahibi **{a_s['ev_xg']:.2f} xG**, deplasman ise **{a_s['dep_xg']:.2f} xG** üretkenliğine sahip. Toplam **{toplam_xg:.2f} xG** maçın temposunun yüksek olacağını gösteriyor.\n"
-                    f"• **İlk Yarı Senaryosu:** İlk 45 dakikada gol ihtimali **%{a_s['iy_05_ust']:.0f}**, en az 2 gol çıkma olasılığı ise **%{a_s['iy_15_ust']:.0f}**.\n"
-                    f"• **En Mantıklı Hamle:** Risk-kazanç dengesinde en güçlü seçenek **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**. Sürpriz skor arayanlar için **{', '.join(a_s['top3_skor'])}** skorları ön planda."
+                    f"• **Hücum & Tempo:** Ev sahibi **{a_s['ev_xg']:.2f} xG**, deplasman ise **{a_s['dep_xg']:.2f} xG** üretkenliğine sahip.\n"
+                    f"• **İlk Yarı & Korner:** İlk yarı gol ihtimali **%{a_s['iy_05_ust']:.0f}**, beklenen toplam korner **{a_s['toplam_korner_ort']}**.\n"
+                    f"• **En Mantıklı Hamle:** En güçlü seçenek **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**. Skor adayları: **{', '.join(a_s['top3_skor'])}**."
                 )
             elif any(k in s_low for k in ["banko", "neden", "tercih", "oyna"]):
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçında yapay zeka motorumuzun en yüksek değer puanını **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** seçeneğine vermesinin temel sebebi: {a_s['banko_neden']} Ayrıca ev/deplasman xG dengesi bu tercihi istatistiksel olarak destekliyor."
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçında yapay zeka motorumuzun en yüksek değer puanını **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** seçeneğine vermesinin temel sebebi: {a_s['banko_neden']}"
             elif any(k in s_low for k in ["ilk yarı", "iy"]):
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçının ilk yarı verileri oldukça dikkat çekici: **İY 0.5 Üst: %{a_s['iy_05_ust']:.1f}**, **İY 1.5 Üst: %{a_s['iy_15_ust']:.1f}** ve **İY 2.5 Üst: %{a_s['iy_25_ust']:.1f}**. Özellikle ev sahibinin ilk yarıda gol bulma ihtimali **%{a_s['ev_iy_05_ust']:.1f}** seviyesinde."
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçında ilk yarı analizim: **İY 0.5 Üst: %{a_s['iy_05_ust']:.1f}**, **İY 1.5 Üst: %{a_s['iy_15_ust']:.1f}**, **İY 2.5 Üst: %{a_s['iy_25_ust']:.1f}**."
             elif any(k in s_low for k in ["skor", "kaç kaç"]):
-                cevap = f"{dosya_notu}İki takımın son 10 maç ve H2H gol dağılımlarına göre **{a_ev} - {a_dep}** maçında en olası 3 skor senaryosu: **{', '.join(a_s['top3_skor'])}**. Maçın gidişatına göre karşılıklı gol ihtimali ise **%{a_s['kg']:.1f}**."
+                cevap = f"{dosya_notu}İki takımın son 10 maç ve H2H gol dağılımlarına göre en olası 3 skor: **{', '.join(a_s['top3_skor'])}**."
             elif any(k in s_low for k in ["hakem", "kadro", "11"]):
-                cevap = f"{dosya_notu}Karşılaşmada düdük çalacak isim: **{a_s['hakem_ad']}**. {a_s['hakem_analiz']} İlk 11 kadroları maç başlama saatine 45-60 dakika kala otomatik olarak yukarıdaki kadro paneline yansır."
+                cevap = f"{dosya_notu}Karşılaşmada düdük çalacak isim: **{a_s['hakem_ad']}**. {a_s['hakem_analiz']}"
             else:
-                cevap = (
-                    f"{dosya_notu}**{a_ev} - {a_dep}** maçı için özet değerlendirmem: Toplam **{toplam_xg:.2f} xG** beklentisi altında "
-                    f"**{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** en sağlam tercih olarak öne çıkıyor. "
-                    f"Alternatif olarak **KG Var (%{a_s['kg']:.0f})** veya **MS 2.5 Üst (%{a_s['ust25']:.0f})** seçenekleri de değerlendirilebilir."
-                )
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** özeti: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | Beklenen Korner: **{a_s['toplam_korner_ort']}** | Skor: **{a_s['top3_skor'][0]}**."
         else:
-            cevap = f"{dosya_notu}Şu an sistemde **{len(baslamamis_maclar)}** başlamamış ve **{len(canli_maclar)}** canlı karşılaşma bulunuyor. Üstteki listeden merak ettiğin bir maçı seçersen tüm istatistiklerini ve kupon yorumunu senin için çıkarabilirim!"
+            cevap = f"{dosya_notu}Şu an sistemde **{len(baslamamis_maclar)}** başlamamış ve **{len(canli_maclar)}** canlı karşılaşma bulunuyor. Listeden bir maç seçersen detaylı analizini çıkarabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
