@@ -6,88 +6,41 @@ from datetime import datetime, timedelta
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
 
-LIGLER = {
-    "🇹🇷 Türkiye Süper Lig": ("tur.1", ["super lig", "turkish"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": ("eng.1", ["english premier league", "premier league"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": ("eng.2", ["championship"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 1. Lig (League One)": ("eng.3", ["league one"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere 2. Lig (League Two)": ("eng.4", ["league two"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig": ("eng.5", ["national league"]),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Ulusal Lig Kuzey": ("all", ["national league north"]),
-    "🇵🇹 Portekiz Premier Lig": ("por.1", ["primeira liga", "portuguese"]),
-    "🇵🇹 Portekiz 2. Lig": ("por.2", ["liga portugal 2", "segunda liga"]),
-    "🇪🇸 İspanya La Liga": ("esp.1", ["laliga", "spanish"]),
-    "🇪🇸 İspanya 3. Federasyon": ("all", ["tercera"]),
-    "🇮🇹 İtalya Serie A": ("ita.1", ["serie a"]),
-    "🇩🇪 Almanya Bundesliga": ("ger.1", ["bundesliga"]),
-    "🇫🇷 Fransa Ligue 1": ("fra.1", ["ligue 1"]),
-    "🇳🇱 Hollanda Eredivisie": ("ned.1", ["eredivisie"]),
-    "🇧🇪 Belçika Pro League": ("bel.1", ["belgian"]),
-    "🏴󠁧󠁢󠁳󠁣󠁴󠁿 İskoçya Premiership": ("sco.1", ["scottish premiership"]),
-    "🇬🇧 Kuzey İrlanda Premiership": ("nir.1", ["northern ireland"]),
-    "🇬🇧 Kuzey İrlanda Championship": ("all", ["northern ireland championship"]),
-    "🏴󠁧󠁢󠁷󠁬󠁳󠁿 Galler Premier Lig": ("wal.1", ["welsh", "cymru"]),
-    "🇮🇷 İran Pro Ligi": ("all", ["iran"]),
-    "🇸🇦 Suudi Arabistan Pro Lig": ("ksa.1", ["saudi"]),
-    "🇸🇦 Suudi Arabistan 1. & 2. Lig": ("all", ["saudi"]),
-    "🇪🇬 Mısır Premier Lig": ("egy.1", ["egypt"]),
-    "🇪🇬 Mısır 2. Lig": ("all", ["egypt"]),
-    "🇦🇪 BAE - Arap Körfez Ligi": ("uae.1", ["uae", "arabian gulf"]),
-    "🇯🇴 Ürdün Pro Ligi": ("all", ["jordan"]),
-    "🇺🇬 Uganda Premier Ligi": ("all", ["uganda"]),
-    "🇩🇿 Cezayir 1. Lig": ("alg.1", ["algeria"]),
-    "🇩🇿 Cezayir 2. Lig": ("all", ["algeria"]),
-    "🇴🇲 Umman Ligi": ("all", ["oman"]),
-    "🇮🇶 Irak Ligi": ("all", ["iraq"]),
-    "🇲🇦 Fas Premier Ligi": ("mar.1", ["botola", "morocco"]),
-    "🇦🇺 Avustralya A-Ligi": ("aus.1", ["a-league"]),
-    "🇦🇺 Avustralya A-Ligi Kadınlar": ("aus.w.1", ["a-league women"]),
-    "🇦🇺 Tazmanya Premier Lig": ("all", ["tasmania"]),
-    "🇹🇭 Tayland 1. Lig": ("tha.1", ["thai"]),
-    "🇯🇲 Jamaika Premier Lig": ("jam.1", ["jamaica"]),
-    "🇧🇷 Brezilya Serie A": ("bra.1", ["brasileiro"]),
-    "🇦🇷 Arjantin Liga Profesional": ("arg.1", ["liga profesional"]),
-    "🇺🇸 ABD MLS": ("usa.1", ["mls"]),
-    "🌐 U20 Hazırlık Maçları": ("fifa.friendly.u20", ["u20"]),
-    "🏆 UEFA Şampiyonlar Ligi": ("uefa.champions", ["champions league"]),
-    "🏆 UEFA Avrupa Ligi": ("uefa.europa", ["europa league"]),
-    "🏆 UEFA Konferans Ligi": ("uefa.europa.conf", ["conference league"])
-}
-
-def tr_saati_bul(mac_obj):
+def tr_tarih_saat_bul(mac_obj):
     try:
-        ham_tarih = mac_obj.get("date", "")[:16]
-        utc_dt = datetime.strptime(ham_tarih, "%Y-%m-%dT%H:%M")
+        ham = mac_obj.get("date", "")[:16]
+        utc_dt = datetime.strptime(ham, "%Y-%m-%dT%H:%M")
         tr_dt = utc_dt + timedelta(hours=3)
-        return tr_dt.strftime("%H:%M")
+        return tr_dt.strftime("%Y%m%d"), tr_dt.strftime("%H:%M"), tr_dt
     except Exception:
-        return "--:--"
+        return "", "--:--", datetime.max
 
-def maclari_cek(lig_bilgi, tarih_str):
-    lig_kodu, anahtar_kelimeler = lig_bilgi if isinstance(lig_bilgi, tuple) else (lig_bilgi, [])
+def gunun_tum_maclarini_cek(tarih_str):
+    # Saat dilimi farkından dolayı hiçbir maçın kaçmaması için önceki, seçilen ve ertesi günü tara
+    secilen_dt = datetime.strptime(tarih_str, "%Y%m%d")
+    gunler = [
+        (secilen_dt - timedelta(days=1)).strftime("%Y%m%d"),
+        tarih_str,
+        (secilen_dt + timedelta(days=1)).strftime("%Y%m%d")
+    ]
+
     bulunan_maclar = []
     eklenen_idler = set()
 
-    if lig_kodu and lig_kodu != "all":
-        url = f"{ESPN_BASE}{lig_kodu}/scoreboard?dates={tarih_str}"
-        res = requests.get(url, timeout=10)
+    for g in gunler:
+        url = f"{ESPN_BASE}all/scoreboard?dates={g}"
+        res = requests.get(url, timeout=12)
         if res.status_code == 200:
             for m in res.json().get("events", []):
-                if m["id"] not in eklenen_idler:
-                    bulunan_maclar.append(m)
-                    eklenen_idler.add(m["id"])
-
-    if not bulunan_maclar:
-        url_all = f"{ESPN_BASE}all/scoreboard?dates={tarih_str}"
-        res_all = requests.get(url_all, timeout=12)
-        if res_all.status_code == 200:
-            for m in res_all.json().get("events", []):
-                if m["id"] not in eklenen_idler:
-                    metin = str(m).lower()
-                    if any(k in metin for k in anahtar_kelimeler):
+                mid = m.get("id")
+                if mid and mid not in eklenen_idler:
+                    tr_gun, _, _ = tr_tarih_saat_bul(m)
+                    if tr_gun == tarih_str:
                         bulunan_maclar.append(m)
-                        eklenen_idler.add(m["id"])
+                        eklenen_idler.add(mid)
 
+    # Maçları Türkiye başlama saatine göre (erken saatten geç saate) sırala
+    bulunan_maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return bulunan_maclar
 def takim_son_maclar_cek(lig_kodu, takim_id):
     if not lig_kodu or lig_kodu == "all":
@@ -136,13 +89,12 @@ def puan_tablosu_cek(lig_kodu):
                 }
     return tablo
 
-def gercek_veri_ve_analiz(mac, secilen_lig_bilgi):
+def gercek_veri_ve_analiz(mac):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
     dep_t = comp["competitors"][1] if comp["competitors"][1]["homeAway"] == "away" else comp["competitors"][0]
 
-    varsayilan_kod = secilen_lig_bilgi[0] if isinstance(secilen_lig_bilgi, tuple) else secilen_lig_bilgi
-    gercek_lig = mac.get("league", {}).get("slug") or varsayilan_kod
+    gercek_lig = mac.get("league", {}).get("slug") or "all"
     ev_id, dep_id = ev_t["team"]["id"], dep_t["team"]["id"]
 
     tablo = puan_tablosu_cek(gercek_lig)
