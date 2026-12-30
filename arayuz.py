@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
-from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
+from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul, kadin_maci_mi
 
 st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
 
@@ -338,16 +338,18 @@ with sekme1:
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
-
 with sekme2:
     st.markdown("### 🎫 GünLük Banko 4 Lü Kombine")
-    st.caption("🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig • 🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship • 🇵🇹 Portekiz Premier Lig • 🇹🇷 Türkiye Süper Lig")
+    st.caption("🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig • 🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship • 🇵🇹 Portekiz Premier Lig • 🇹🇷 Türkiye Süper Lig (Erkek Futbol Bülteni)")
     su_an_tr = datetime.utcnow() + timedelta(hours=3)
     saat_10_gecti = su_an_tr.hour >= 10 or secilen_tarih.strftime("%Y%m%d") != su_an_tr.strftime("%Y%m%d")
 
     def hedef_lig_mi(mac_obj):
+        m_ad = mac_obj.get("name", "")
         slug = (mac_obj.get("league") or {}).get("slug", "").lower()
         l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
+        if kadin_maci_mi(f"{m_ad} {l_ad} {slug}"):
+            return False
         if slug in ("eng.1", "eng.2", "por.1", "tur.1"):
             return True
         if ("ingiltere" in l_ad or "england" in l_ad) and ("premier" in l_ad or "championship" in l_ad):
