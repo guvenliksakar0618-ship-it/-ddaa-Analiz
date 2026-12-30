@@ -1,6 +1,6 @@
 import streamlit as st
 from datetime import datetime
-from motor import LIGLER, maclari_cek, gercek_veri_ve_analiz
+from motor import LIGLER, maclari_cek, gercek_veri_ve_analiz, tr_saati_bul
 
 st.set_page_config(page_title="AI Canlı Baskı Radarı", page_icon="📡", layout="wide")
 
@@ -106,7 +106,6 @@ st.title("📡 AI Canlı Baskı Radarı & Maç Analiz")
 sekme1, sekme2 = st.tabs(["🎯 Tek Maç Analizi", "📡 AI Canlı Baskı Radarı"])
 
 with sekme1:
-    # MOBİL VE MASAÜSTÜ İÇİN ANA EKRAN SEÇİM KUTULARI
     col_s1, col_s2 = st.columns(2)
     with col_s1:
         secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
@@ -114,17 +113,25 @@ with sekme1:
         lig_adi = st.selectbox("🏆 Lig Seçin:", list(LIGLER.keys()))
 
     tarih_str = secilen_tarih.strftime("%Y%m%d")
-    lig_kodu = LIGLER[lig_adi]
-    maclar = maclari_cek(lig_kodu, tarih_str)
+    lig_bilgi = LIGLER[lig_adi]
+    maclar = maclari_cek(lig_bilgi, tarih_str)
 
     if not maclar:
         st.warning("Bu tarihte seçili kategoride maç bulunamadı.")
     else:
         secenekler = {}
         for m in maclar:
+            saat_tr = tr_saati_bul(m)
+            durum_kod = m["status"]["type"]["state"]
+            if durum_kod == "pre":
+                durum_etiket = f"🕒 Saat {saat_tr}"
+            elif durum_kod == "in":
+                durum_etiket = f"🔴 CANLI ({m['status']['type']['shortDetail']})"
+            else:
+                durum_etiket = f"✅ Bitti ({saat_tr})"
+
             l_ad = m.get("league", {}).get("name", "")
-            d_det = m["status"]["type"]["shortDetail"]
-            etiket = f"[{d_det}] ({l_ad}) {m['name']}" if l_ad else f"[{d_det}] {m['name']}"
+            etiket = f"[{durum_etiket}] ({l_ad}) {m['name']}" if l_ad else f"[{durum_etiket}] {m['name']}"
             secenekler[etiket] = m
 
         secim = st.selectbox("⚽ Analiz Edilecek Maçı Seçin:", list(secenekler.keys()))
@@ -140,24 +147,25 @@ with sekme1:
         durum = mac["status"]["type"]["state"]
         dk_detay = mac["status"]["type"]["shortDetail"]
         lig_baslik = mac.get("league", {}).get("name", lig_adi)
+        mac_saat = tr_saati_bul(mac)
 
-        sonuc = gercek_veri_ve_analiz(mac, lig_kodu)
+        sonuc = gercek_veri_ve_analiz(mac, lig_bilgi)
 
-        st.caption(f"📅 {secilen_tarih.strftime('%d.%m.%Y')}  |  {sonuc['kaynak']}")
+        st.caption(f"📅 {secilen_tarih.strftime('%d.%m.%Y')} | 🕒 Başlama Saati (TSİ): {mac_saat} | {sonuc['kaynak']}")
         c1, c2 = st.columns(2)
         c1.info(f"🏠 **{ev}** | {sonuc['ev_form']} | xG: **{sonuc['ev_xg']:.2f}**")
         c2.info(f"✈️ **{dep}** | {sonuc['dep_form']} | xG: **{sonuc['dep_xg']:.2f}**")
 
         st.subheader("⚡ Canlı Baskı Durumu")
         if durum in ("in", "post"):
-            gol_bek = min(98.0, (sonuc["ev_baski"] + sonuc["dep_baski"]) * 45)
+            gol_bek = min(98.0, max(5.0, (sonuc["ev_baski"] + sonuc["dep_baski"]) * 45))
             baski_karti_ciz(
                 dk_detay, lig_baslik, ev, dep, skor,
                 sonuc["ev_hak"], 100 - sonuc["ev_hak"], gol_bek,
                 sonuc["canli_ozet_ev"], sonuc["canli_ozet_dep"]
             )
         else:
-            st.info("⏳ Maç henüz başlamadı. Başladığı an Yeşil/Kırmızı canlı baskı kartı burada aktif olacaktır.")
+            st.info(f"⏳ Maç henüz başlamadı (Başlama Saati: {mac_saat}). Başladığı an Yeşil/Kırmızı canlı baskı kartı burada aktif olacaktır.")
 
         st.subheader("📊 Maç Sonucu & Genel Gol İhtimalleri")
         m1, m2, m3, m4, m5 = st.columns(5)
