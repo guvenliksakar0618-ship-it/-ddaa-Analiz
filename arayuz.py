@@ -87,6 +87,21 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         border-left: 6px solid #3b82f6;
     }
+    div[data-testid="stPopover"] {
+        position: fixed;
+        bottom: 22px;
+        right: 24px;
+        z-index: 99999;
+    }
+    div[data-testid="stPopover"] > button {
+        background: linear-gradient(135deg, #0f172a, #1d4ed8) !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+        border-radius: 30px !important;
+        padding: 10px 22px !important;
+        border: 2px solid #60a5fa !important;
+        box-shadow: 0 8px 25px rgba(29, 78, 216, 0.45) !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk):
@@ -277,6 +292,8 @@ with sekme1:
         st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
         st.markdown("</div>", unsafe_allow_html=True)
 
+        st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
+
 with sekme2:
     st.subheader("🔴 Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
@@ -323,3 +340,54 @@ with sekme3:
                 </div>
             </div>
             """, unsafe_allow_html=True)
+
+if "ai_mesajlar" not in st.session_state:
+    st.session_state["ai_mesajlar"] = [
+        {"rol": "ai", "icerik": "Merhaba! Ben **FutXG Ai**. Seçtiğin maçın analizi, banko tercihi, ilk yarı gol ihtimalleri veya skor tahminleri hakkında bana istediğini sorabilirsin."}
+    ]
+
+with st.popover("🤖 FutXG Ai"):
+    st.markdown("### 🤖 FutXG Ai Sohbet Kanalı")
+    sohbet_kutusu = st.container(height=280)
+    with sohbet_kutusu:
+        for msg in st.session_state["ai_mesajlar"]:
+            if msg["rol"] == "user":
+                st.markdown(f"**🧑 Sen:** {msg['icerik']}")
+            else:
+                st.info(f"**🤖 FutXG Ai:** {msg['icerik']}")
+
+    soru = st.text_input("FutXG Ai'ye soru sor...", key="futxg_soru_input", placeholder="Örn: Bu maçta neden bu banko seçildi? / İY 1.5 üst olur mu?")
+    col_s1, col_s2 = st.columns([2, 1])
+    with col_s1:
+        gonder_btn = st.button("Gönder 🚀", use_container_width=True)
+    with col_s2:
+        temizle_btn = st.button("Temizle", use_container_width=True)
+
+    if temizle_btn:
+        st.session_state["ai_mesajlar"] = [{"rol": "ai", "icerik": "Sohbet geçmişi temizlendi. Yeni sorunu sorabilirsin!"}]
+        st.rerun()
+
+    if gonder_btn and soru.strip():
+        st.session_state["ai_mesajlar"].append({"rol": "user", "icerik": soru})
+        s_low = soru.lower()
+        aktif = st.session_state.get("aktif_mac_bilgi")
+
+        if aktif:
+            a_ev, a_dep, a_s = aktif
+            if "banko" in s_low or "neden" in s_low or "tercih" in s_low or "oyna" in s_low:
+                cevap = f"**{a_ev} - {a_dep}** maçında en yüksek değer puanını **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** aldı. Nedeni: {a_s['banko_neden']}"
+            elif "ilk yarı" in s_low or "iy" in s_low:
+                cevap = f"**{a_ev} - {a_dep}** maçında ilk yarı analizim: **İY 0.5 Üst: %{a_s['iy_05_ust']:.1f}**, **İY 1.5 Üst: %{a_s['iy_15_ust']:.1f}**, **İY 2.5 Üst: %{a_s['iy_25_ust']:.1f}**. Ev sahibi İY 0.5 Üst ihtimali **%{a_s['ev_iy_05_ust']:.1f}**."
+            elif "skor" in s_low or "kaç kaç" in s_low:
+                cevap = f"**{a_ev} ({a_s['ev_xg']:.2f} xG)** ve **{a_dep} ({a_s['dep_xg']:.2f} xG)** verilerine göre en olası 3 skor: **{', '.join(a_s['top3_skor'])}**."
+            elif "hakem" in s_low or "kadro" in s_low or "11" in s_low:
+                cevap = f"Maçın hakemi: **{a_s['hakem_ad']}**. {a_s['hakem_analiz']}"
+            elif "kg" in s_low or "karşılıklı" in s_low or "üst" in s_low:
+                cevap = f"Maç sonu gol beklentim toplam **{a_s['ev_xg'] + a_s['dep_xg']:.2f} xG**. **KG Var: %{a_s['kg']:.1f}**, **2.5 Üst: %{a_s['ust25']:.1f}**, **3.5 Alt: %{a_s['alt35']:.1f}**."
+            else:
+                cevap = f"**{a_ev} vs {a_dep}** özeti: Ev xG **{a_s['ev_xg']:.2f}**, Dep xG **{a_s['dep_xg']:.2f}**. Önerim: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | En olası skor: **{a_s['top3_skor'][0]}**."
+        else:
+            cevap = f"Şu an bültende **{len(baslamamis_maclar)}** başlamamış ve **{len(canli_maclar)}** canlı maç var. Günün Bülteni sekmesinden bir maç seçersen detaylı analizini hemen yorumlayabilirim!"
+
+        st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
+        st.rerun()
