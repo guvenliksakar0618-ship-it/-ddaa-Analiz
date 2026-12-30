@@ -63,10 +63,10 @@ st.markdown("""
         background-color: #f1f5f9;
         color: #0f172a;
         font-weight: 800;
-        font-size: 15px;
-        padding: 6px 14px;
+        font-size: 14px;
+        padding: 6px 12px;
         border-radius: 8px;
-        margin: 0 4px;
+        margin: 2px;
         border: 1px solid #cbd5e1;
     }
     .saat-rozet {
@@ -132,7 +132,7 @@ col_ust1, col_ust2 = st.columns([1, 2])
 with col_ust1:
     secilen_tarih = st.date_input("📅 Tarih Seçin:", datetime.now())
 with col_ust2:
-    arama_kelime = st.text_input("🔍 Lig veya Takım Ara (Örn: Malezya, Tayland, Irak, İngiltere):", "").strip().lower()
+    arama_kelime = st.text_input("🔍 Lig veya Takım Ara (Örn: İngiltere, Malezya, Tayland, Mısır):", "").strip().lower()
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 
@@ -193,9 +193,9 @@ with sekme1:
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{ev}</span><br>
                     <span style="font-size:12px; color:#64748b;">{sonuc['ev_form']} | xG: <b>{sonuc['ev_xg']:.2f}</b></span>
                 </div>
-                <div style="flex:1; min-width:180px; margin:12px 0;">
+                <div style="flex:1; min-width:200px; margin:12px 0;">
                     <div class="saat-rozet">🕒 {mac_saat} (TSİ)</div><br>
-                    <div style="font-size:11px; color:#94a3b8; font-weight:700; margin:6px 0;">SKOR TAHMİNİ</div>
+                    <div style="font-size:11px; color:#94a3b8; font-weight:700; margin:6px 0;">GENİŞ SKOR TAHMİNİ</div>
                     <div>
                         <span class="skor-hap">{sonuc['top3_skor'][0]}</span>
                         <span class="skor-hap">{sonuc['top3_skor'][1]}</span>
@@ -259,6 +259,18 @@ with sekme1:
             t6.metric("Ev MS 2.5 ÜST", f"%{sonuc['ev_25_ust']:.1f}")
             t7.metric("Dep MS 1.5 ÜST", f"%{sonuc['dep_15_ust']:.1f}")
             t8.metric("Dep MS 2.5 ÜST", f"%{sonuc['dep_25_ust']:.1f}")
+
+        with st.expander("👕 Sahaya Çıkacak İlk 11 Kadroları & 🧑‍⚖️ Maç Hakemi Analizi"):
+            st.info(f"🧑‍⚖️ **Orta Hakem:** {sonuc['hakem_ad']} — {sonuc['hakem_analiz']}")
+            k1, k2 = st.columns(2)
+            with k1:
+                st.markdown(f"**🏠 {ev} İlk 11**")
+                for oyuncu in sonuc["ev_11"]:
+                    st.write(f"• {oyuncu}")
+            with k2:
+                st.markdown(f"**✈️ {dep} İlk 11**")
+                for oyuncu in sonuc["dep_11"]:
+                    st.write(f"• {oyuncu}")
 
         st.markdown("<div class='ana-kart'><b>FutXG AI Gol Dakikası Yoğunluğu (%)</b>", unsafe_allow_html=True)
         grafik_df = pd.DataFrame({ev: sonuc["ev_dk_yogunluk"], dep: sonuc["dep_dk_yogunluk"]}, index=sonuc["dakika_araliklari"])
