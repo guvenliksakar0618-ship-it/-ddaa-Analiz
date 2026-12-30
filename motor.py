@@ -4,9 +4,41 @@ import pandas as pd
 from scipy.stats import poisson
 from datetime import datetime, timedelta
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
+
+ULKE_BAYRAKLARI = {
+    "türkiye": "🇹🇷", "turkey": "🇹🇷", "ingiltere": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "england": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "iskoçya": "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "scotland": "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "kuzey irlanda": "🇬🇧", "northern ireland": "🇬🇧",
+    "galler": "🏴󠁧󠁢󠁷󠁬󠁳󠁿", "wales": "🏴󠁧󠁢󠁷󠁬󠁳󠁿", "ispanya": "🇪🇸", "spain": "🇪🇸",
+    "portekiz": "🇵🇹", "portugal": "🇵🇹", "suudi": "🇸🇦", "saudi": "🇸🇦",
+    "mısır": "🇪🇬", "egypt": "🇪🇬", "ırak": "🇮🇶", "iraq": "🇮🇶",
+    "umman": "🇴🇲", "oman": "🇴🇲", "bae": "🇦🇪", "uae": "🇦🇪", "birleşik arap": "🇦🇪",
+    "ürdün": "🇯🇴", "jordan": "🇯🇴", "tanzanya": "🇹🇿", "tanzania": "🇹🇿",
+    "cezayir": "🇩🇿", "algeria": "🇩🇿", "zambiya": "🇿🇲", "zambia": "🇿🇲",
+    "ruanda": "🇷🇼", "rwanda": "🇷🇼", "uganda": "🇺🇬", "fas": "🇲🇦", "morocco": "🇲🇦",
+    "malezya": "🇲🇾", "malaysia": "🇲🇾", "tayland": "🇹🇭", "thailand": "🇹🇭",
+    "hong kong": "🇭🇰", "jamaika": "🇯🇲", "jamaica": "🇯🇲",
+    "kosta rika": "🇨🇷", "costa rica": "🇨🇷", "avustralya": "🇦🇺", "australia": "🇦🇺"
+}
+
+TUM_LIG_KODLARI = [
+    "all", "tur.1", "tur.2", "eng.1", "eng.2", "eng.3", "eng.4", "eng.5",
+    "sco.1", "nir.1", "nir.2", "wal.1", "esp.1", "esp.2", "esp.3",
+    "por.1", "por.2", "por.cup", "ksa.1", "ksa.2", "egy.1", "egy.2", "egy.cup",
+    "irq.1", "oma.1", "uae.1", "jor.1", "tan.1", "alg.1", "alg.2",
+    "zam.1", "rwa.1", "uga.1", "mar.1", "mys.1", "tha.1", "hkg.1",
+    "jam.1", "crc.1", "aus.1", "aus.w.1"
+]
+
+def bayrak_ekle(ulke, lig):
+    u_low = ulke.lower()
+    for anahtar, bayrak in ULKE_BAYRAKLARI.items():
+        if anahtar in u_low:
+            return f"{bayrak} {ulke} - {lig}"
+    return f"🌐 {ulke} - {lig}"
 
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
@@ -73,25 +105,9 @@ def mackolik_bulten_cek(tarih_str):
 
                         lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
                         if len(lig_bilgi) > 3:
-                            ulke = str(lig_bilgi[1])
-                            lig = str(lig_bilgi[3])
-                            u_low = ulke.lower()
-                            if "mısır" in u_low or "egypt" in u_low:
-                                lig_ad = f"🇪🇬 {ulke} - {lig}"
-                            elif "suudi" in u_low or "saudi" in u_low:
-                                lig_ad = f"🇸🇦 {ulke} - {lig}"
-                            elif "malezya" in u_low or "malaysia" in u_low:
-                                lig_ad = f"🇲🇾 {ulke} - {lig}"
-                            elif "ırak" in u_low or "iraq" in u_low:
-                                lig_ad = f"🇮🇶 {ulke} - {lig}"
-                            elif "tayland" in u_low or "thailand" in u_low:
-                                lig_ad = f"🇹🇭 {ulke} - {lig}"
-                            elif "hong kong" in u_low:
-                                lig_ad = f"🇭🇰 {ulke} - {lig}"
-                            else:
-                                lig_ad = f"{ulke} - {lig}"
+                            lig_ad = bayrak_ekle(str(lig_bilgi[1]), str(lig_bilgi[3]))
                         else:
-                            lig_ad = "Dünya Ligi"
+                            lig_ad = "🌐 Dünya Ligi"
 
                         state = "pre" if durum_kod == 0 else ("in" if durum_kod in (1, 2, 3, 5, 6, 7) else "post")
                         try:
@@ -117,25 +133,34 @@ def mackolik_bulten_cek(tarih_str):
             pass
     return mac_listesi
 
+def tek_espn_cek(param):
+    kod, tarih_str = param
+    url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
+    try:
+        res = requests.get(url, timeout=8)
+        if res.status_code == 200:
+            return kod, res.json().get("events", [])
+    except Exception:
+        pass
+    return kod, []
+
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = mackolik_bulten_cek(tarih_str)
-    for kod in ["all", "egy.1", "egy.2", "ksa.1", "ksa.2", "mys.1", "tha.1", "hkg.1", "irq.1"]:
-        url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
-        try:
-            res = requests.get(url, timeout=10)
-            if res.status_code == 200:
-                eklenen = {x["id"] for x in maclar}
-                mevcut_isimler = {x["name"].lower() for x in maclar}
-                for m in res.json().get("events", []):
-                    m_ad = m.get("name", "").lower()
-                    if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
-                        if kod == "egy.2":
-                            m["league"] = {"name": "🇪🇬 Mısır 2. Lig", "slug": "egy.2"}
-                        elif kod == "egy.1":
-                            m["league"] = {"name": "🇪🇬 Mısır Premier Lig", "slug": "egy.1"}
-                        maclar.append(m)
-        except Exception:
-            pass
+    eklenen = {x["id"] for x in maclar}
+    mevcut_isimler = {x["name"].lower() for x in maclar}
+
+    gorevler = [(kod, tarih_str) for kod in TUM_LIG_KODLARI]
+    with ThreadPoolExecutor(max_workers=15) as havuz:
+        for kod, events in havuz.map(tek_espn_cek, gorevler):
+            for m in events:
+                m_ad = m.get("name", "").lower()
+                if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
+                    eklenen.add(m.get("id"))
+                    mevcut_isimler.add(m_ad)
+                    if "league" not in m or not m["league"].get("name"):
+                        m["league"] = {"name": f"🌐 {kod.upper()}", "slug": kod}
+                    maclar.append(m)
+
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
 def takim_son_maclar_cek(lig_kodu, takim_id):
