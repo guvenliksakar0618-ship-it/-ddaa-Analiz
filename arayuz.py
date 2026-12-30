@@ -87,34 +87,34 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         border-left: 6px solid #3b82f6;
     }
-    /* Manage app yazısını gizle */
-    div[class*="StatusWidget"], .viewerBadge_container__1QSob, footer {
-        display: none !important;
-        visibility: hidden !important;
-    }
-    /* Manage app yerine sağ alt köşeye aynı boyutta FutXG AI butonu sabitle */
     div[data-testid="stPopover"] {
         position: fixed !important;
-        bottom: 14px !important;
+        bottom: 58px !important;
         right: 16px !important;
         width: auto !important;
         z-index: 999999 !important;
     }
     div[data-testid="stPopover"] > button {
-        background: #0f172a !important;
-        color: #ffffff !important;
-        font-size: 13px !important;
-        font-weight: 700 !important;
-        border-radius: 8px !important;
-        padding: 6px 14px !important;
-        height: 34px !important;
-        min-height: 34px !important;
-        border: 1px solid #334155 !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+        background: #2563eb !important;
+        background-color: #2563eb !important;
+        border: 2px solid #93c5fd !important;
+        border-radius: 10px !important;
+        padding: 6px 16px !important;
+        height: 36px !important;
+        min-height: 36px !important;
+        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
+    }
+    div[data-testid="stPopover"] > button p,
+    div[data-testid="stPopover"] > button span,
+    div[data-testid="stPopover"] > button div {
+        color: #ff1e1e !important;
+        font-weight: 900 !important;
+        font-size: 14px !important;
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6) !important;
     }
     div[data-testid="stPopover"] > button:hover {
         background: #1d4ed8 !important;
-        border-color: #60a5fa !important;
+        border-color: #ffffff !important;
     }
 </style>
 """, unsafe_allow_html=True)
