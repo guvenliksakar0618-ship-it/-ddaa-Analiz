@@ -76,7 +76,9 @@ def mackolik_bulten_cek(tarih_str):
                             ulke = str(lig_bilgi[1])
                             lig = str(lig_bilgi[3])
                             u_low = ulke.lower()
-                            if "malezya" in u_low or "malaysia" in u_low:
+                            if "suudi" in u_low or "saudi" in u_low:
+                                lig_ad = f"🇸🇦 {ulke} - {lig}"
+                            elif "malezya" in u_low or "malaysia" in u_low:
                                 lig_ad = f"🇲🇾 {ulke} - {lig}"
                             elif "ırak" in u_low or "iraq" in u_low:
                                 lig_ad = f"🇮🇶 {ulke} - {lig}"
@@ -115,7 +117,7 @@ def mackolik_bulten_cek(tarih_str):
 
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = mackolik_bulten_cek(tarih_str)
-    for kod in ["all", "mys.1", "tha.1", "hkg.1", "irq.1"]:
+    for kod in ["all", "ksa.1", "ksa.2", "mys.1", "tha.1", "hkg.1", "irq.1"]:
         url = f"{ESPN_BASE}{kod}/scoreboard?dates={tarih_str}&limit=300"
         try:
             res = requests.get(url, timeout=10)
@@ -125,6 +127,10 @@ def gunun_tum_maclarini_cek(tarih_str):
                 for m in res.json().get("events", []):
                     m_ad = m.get("name", "").lower()
                     if m.get("id") not in eklenen and m_ad not in mevcut_isimler:
+                        if kod == "ksa.2":
+                            m["league"] = {"name": "🇸🇦 Suudi Arabistan 1. Lig", "slug": "ksa.2"}
+                        elif kod == "ksa.1":
+                            m["league"] = {"name": "🇸🇦 Suudi Arabistan Pro Lig", "slug": "ksa.1"}
                         maclar.append(m)
         except Exception:
             pass
