@@ -4,9 +4,7 @@ from scipy.stats import poisson
 
 ESPN_ANA = "https://" + "site.api." + "espn.com"
 ESPN_BASE = ESPN_ANA + "/apis/site/v2/sports/soccer/"
-
 LIGLER = {
-    "🌍 TÜM DÜNYA MAÇLARI (Günün Bülteni)": "all",
     "🇹🇷 Türkiye Süper Lig": "tur.1",
     "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig": "eng.1",
     "🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship": "eng.2",
