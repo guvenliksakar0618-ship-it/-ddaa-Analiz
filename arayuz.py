@@ -231,17 +231,17 @@ with sekme1:
         renkli_kutu_ciz(r1c1, en_iyi_ms, ms_secenek[en_iyi_ms], "MS 1 X 2", "linear-gradient(135deg, #38bdf8, #0284c7)")
         renkli_kutu_ciz(r1c2, "İY 0.5 ÜST", sonuc["iy_05_ust"], "İY 0.5 A / Ü", "linear-gradient(135deg, #22c55e, #16a34a)")
         renkli_kutu_ciz(r1c3, "İY 1.5 ÜST", sonuc["iy_15_ust"], "İY 1.5 A / Ü", "linear-gradient(135deg, #f97316, #ea580c)")
-        renkli_kutu_ciz(r1c4, "KG VAR", sonuc["kg"], "MS Karşılıklı Gol", "linear-gradient(135deg, #ec4899, #db2777)")
+        renkli_kutu_ciz(r1c4, "İY 2.5 ÜST", sonuc["iy_25_ust"], "İY 2.5 A / Ü", "linear-gradient(135deg, #dc2626, #991b1b)")
 
         r2c1, r2c2, r2c3, r2c4 = st.columns(4)
-        renkli_kutu_ciz(r2c1, "2Y 0.5 ÜST", sonuc["y2_05_ust"], "2Y 0.5 A / Ü", "linear-gradient(135deg, #991b1b, #7f1d1d)")
+        renkli_kutu_ciz(r2c1, "KG VAR", sonuc["kg"], "MS Karşılıklı Gol", "linear-gradient(135deg, #ec4899, #db2777)")
         renkli_kutu_ciz(r2c2, "1.5 ÜST", sonuc["ust15"], "MS 1.5 A / Ü", "linear-gradient(135deg, #8b5cf6, #6d28d9)")
         renkli_kutu_ciz(r2c3, "2.5 ÜST", sonuc["ust25"], "MS 2.5 A / Ü", "linear-gradient(135deg, #eab308, #ca8a04)")
         renkli_kutu_ciz(r2c4, "3.5 ALT", sonuc["alt35"], "MS 3.5 A / Ü", "linear-gradient(135deg, #14b8a6, #0d9488)")
 
-        with st.expander("⏱️ Detaylı İlk Yarı & Takım Gol İstatistikleri (Ev / Dep İY & MS Üst)"):
+        with st.expander("⏱️ Detaylı İlk Yarı & Takım Gol İstatistikleri (2Y 0.5 Üst / Ev & Dep İY-MS Üst)"):
             d1, d2, d3, d4, d5 = st.columns(5)
-            d1.metric("İY 2.5 ÜST", f"%{sonuc['iy_25_ust']:.1f}")
+            d1.metric("2Y 0.5 ÜST", f"%{sonuc['y2_05_ust']:.1f}")
             d2.metric("İY KG VAR", f"%{sonuc['iy_kg_var']:.1f}")
             d3.metric("İY DİĞER (4+)", f"%{sonuc['iy_diger']:.2f}")
             d4.metric("1'den 2 İhtimali", f"%{sonuc['iht_1_2']:.2f}")
