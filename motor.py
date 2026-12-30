@@ -177,7 +177,6 @@ def gercek_veri_ve_analiz(mac):
     ev_ad = ev_t["team"]["displayName"]
     dep_ad = dep_t["team"]["displayName"]
 
-    # Kırılmayan Şık Takım Arması Rozetleri
     ev_logo = ev_t["team"].get("logo") or arma_olustur(ev_ad, "#0284c7")
     dep_logo = dep_t["team"].get("logo") or arma_olustur(dep_ad, "#dc2626")
 
@@ -234,15 +233,22 @@ def gercek_veri_ve_analiz(mac):
     ms1 = np.sum(np.tril(mat, -1)) * 100
     ms0 = np.sum(np.diag(mat)) * 100
     ms2 = np.sum(np.triu(mat, 1)) * 100
-    cs_1x, cs_x2 = ms1 + ms0, ms2 + ms0
 
     ust15 = (1 - sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 1)) * 100
     alt25 = sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 2) * 100
     ust25 = 100 - alt25
     alt35 = sum(mat[e][d] for e in range(6) for d in range(6) if e + d <= 3) * 100
+    ust35 = 100 - alt35
     kg = sum(mat[e][d] for e in range(1, 6) for d in range(1, 6)) * 100
 
-    iy_m = np.outer([poisson.pmf(i, ev_xg * 0.45) for i in range(5)], [poisson.pmf(i, dep_xg * 0.45) for i in range(5)])
+    ev_15_ust = (1 - (ev_g[0] + ev_g[1])) * 100
+    ev_25_ust = (1 - (ev_g[0] + ev_g[1] + ev_g[2])) * 100
+    dep_15_ust = (1 - (dep_g[0] + dep_g[1])) * 100
+    dep_25_ust = (1 - (dep_g[0] + dep_g[1] + dep_g[2])) * 100
+
+    iy_ev_g = [poisson.pmf(i, ev_xg * 0.45) for i in range(5)]
+    iy_dep_g = [poisson.pmf(i, dep_xg * 0.45) for i in range(5)]
+    iy_m = np.outer(iy_ev_g, iy_dep_g)
     y2_m = np.outer([poisson.pmf(i, ev_xg * 0.55) for i in range(5)], [poisson.pmf(i, dep_xg * 0.55) for i in range(5)])
 
     iy_05_ust = 100 - (iy_m[0][0] * 100)
@@ -252,19 +258,30 @@ def gercek_veri_ve_analiz(mac):
     iy_diger = sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d >= 4) * 100
     y2_05_ust = 100 - (y2_m[0][0] * 100)
 
+    ev_iy_05_ust = (1 - iy_ev_g[0]) * 100
+    ev_iy_15_ust = (1 - (iy_ev_g[0] + iy_ev_g[1])) * 100
+    dep_iy_05_ust = (1 - iy_dep_g[0]) * 100
+    dep_iy_15_ust = (1 - (iy_dep_g[0] + iy_dep_g[1])) * 100
+
     iht_1_2 = (np.sum(np.tril(iy_m, -1)) * np.sum(np.triu(y2_m, 2))) * 100
     iht_2_1 = (np.sum(np.triu(iy_m, 1)) * np.sum(np.tril(y2_m, -2))) * 100
 
     banko_havuzu = [
-        ("MS 1 (Ev Sahibi Kazanır)", ms1, f"{ev_ad} hücum ve saha avantajıyla öne çıkıyor."),
-        ("MS 2 (Deplasman Kazanır)", ms2, f"{dep_ad} form ve gol beklentisiyle üstün."),
-        ("1X Çifte Şans", cs_1x, f"{ev_ad} kendi sahasında yenilgiye çok uzak."),
-        ("X2 Çifte Şans", cs_x2, f"{dep_ad} deplasmanda puan çıkarmaya çok yakın."),
-        ("MS 1.5 ÜST", ust15, f"Toplam {ev_xg + dep_xg:.2f} xG beklentisiyle en az 2 gol çok yüksek olasılık."),
-        ("MS 2.5 ÜST", ust25, f"İki takımın açık futbolu ve yüksek gol ortalaması 3+ gole işaret ediyor."),
-        ("MS 3.5 ALT", alt35, f"Maçın kontrollü temposu nedeniyle 4 gol barajının aşılması zor."),
-        ("İY 0.5 ÜST", iy_05_ust, f"İlk yarıda erken baskı ile en az 1 gol çıkma ihtimali çok güçlü."),
-        ("KG VAR (Karşılıklı Gol)", kg, f"Her iki takımın da gol bulma potansiyeli dengeli ve yüksek.")
+        (f"MS 1 ({ev_ad} Kazanır)", ms1, f"{ev_ad} saha ve hücum gücüyle galibiyete çok yakın."),
+        (f"MS 2 ({dep_ad} Kazanır)", ms2, f"{dep_ad} deplasman üstünlüğü ve form grafiğiyle öne çıkıyor."),
+        ("MS 1.5 ÜST", ust15, f"Toplam {ev_xg + dep_xg:.2f} gol beklentisiyle maçta en az 2 gol çıkma ihtimali çok yüksek."),
+        ("MS 2.5 ÜST", ust25, f"İki takımın hücum temposu 3 veya daha fazla golü destekliyor."),
+        ("MS 3.5 ÜST", ust35, f"Yüksek skor beklentisi nedeniyle bol gollü bir karşılaşma bekleniyor."),
+        (f"Ev Sahibi 1.5 ÜST ({ev_ad})", ev_15_ust, f"{ev_ad} maç boyunca en az 2 gol bulma potansiyeline sahip."),
+        (f"Ev Sahibi 2.5 ÜST ({ev_ad})", ev_25_ust, f"{ev_ad} hücum hattı 3 gol barajını zorlayacak güçte."),
+        (f"Deplasman 1.5 ÜST ({dep_ad})", dep_15_ust, f"{dep_ad} deplasmanda en az 2 gol üretecek istatistiğe sahip."),
+        (f"Deplasman 2.5 ÜST ({dep_ad})", dep_25_ust, f"{dep_ad} yüksek hücum verimliliğiyle 3+ gol sinyali veriyor."),
+        ("İlk Yarı 1.5 ÜST", iy_15_ust, f"İlk 45 dakikada tempolu oyunla en az 2 gol çıkma olasılığı güçlü."),
+        ("İlk Yarı 2.5 ÜST", iy_25_ust, f"İlk yarıda erken gollerle çok yüksek skor beklentisi var."),
+        (f"Ev Sahibi İY 0.5 ÜST ({ev_ad})", ev_iy_05_ust, f"{ev_ad} ilk yarıda baskılı başlayıp devrede en az 1 gol bulabilir."),
+        (f"Ev Sahibi İY 1.5 ÜST ({ev_ad})", ev_iy_15_ust, f"{ev_ad} ilk yarıyı en az 2 golle kapatma potansiyeline sahip."),
+        (f"Deplasman İY 0.5 ÜST ({dep_ad})", dep_iy_05_ust, f"{dep_ad} ilk yarıda gol bulma ihtimaliyle öne çıkıyor."),
+        (f"Deplasman İY 1.5 ÜST ({dep_ad})", dep_iy_15_ust, f"{dep_ad} ilk 45 dakikada 2 gol bulabilecek hücum gücüne sahip.")
     ]
     banko_ad, banko_oran, banko_neden = max(banko_havuzu, key=lambda x: x[1])
 
@@ -293,12 +310,16 @@ def gercek_veri_ve_analiz(mac):
         "ev_form": ev_form, "dep_form": dep_form,
         "banko_ad": banko_ad, "banko_oran": banko_oran, "banko_neden": banko_neden,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
-        "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "kg": kg,
+        "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "ust35": ust35, "kg": kg,
+        "ev_15_ust": ev_15_ust, "ev_25_ust": ev_25_ust, "dep_15_ust": dep_15_ust, "dep_25_ust": dep_25_ust,
         "iy_05_ust": iy_05_ust, "iy_15_ust": iy_15_ust,
         "iy_25_ust": iy_25_ust, "iy_kg_var": iy_kg_var, "iy_diger": iy_diger,
+        "ev_iy_05_ust": ev_iy_05_ust, "ev_iy_15_ust": ev_iy_15_ust,
+        "dep_iy_05_ust": dep_iy_05_ust, "dep_iy_15_ust": dep_iy_15_ust,
         "y2_05_ust": y2_05_ust, "iht_1_2": iht_1_2, "iht_2_1": iht_2_1,
         "dakika_araliklari": dakika_araliklari,
         "ev_dk_yogunluk": ev_dk_yogunluk, "dep_dk_yogunluk": dep_dk_yogunluk,
         "ev_baski": ev_baski, "dep_baski": dep_baski, "ev_hak": ev_hak,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
