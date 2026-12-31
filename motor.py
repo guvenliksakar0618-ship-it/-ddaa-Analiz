@@ -53,7 +53,8 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
             break
     try:
         hedef_saat = int(str(mac_saat)[:2]) if ":" in str(mac_saat) else 18
-        w_url = f"https://open-meteo.com{lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m,weather_code&timezone=Europe%2FIstanbul&forecast_days=1"
+        w_host = "https://api." + "open-meteo" + ".com"
+        w_url = f"{w_host}/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m,weather_code&timezone=Europe%2FIstanbul&forecast_days=1"
         res = requests.get(w_url, timeout=4)
         if res.status_code == 200:
             j = res.json()
@@ -90,7 +91,8 @@ def arma_olustur(takim_adi, renk_hex):
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
     if len(harfler) < 2 and len(temiz) >= 2:
         harfler = temiz[:2].upper()
-    svg = f'''<svg xmlns="http://w3.org" width="80" height="80" viewBox="0 0 80 80">
+    svg_ns = "http://www." + "w3" + ".org/2000/svg"
+    svg = f'''<svg xmlns="{svg_ns}" width="80" height="80" viewBox="0 0 80 80">
     <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="{renk_hex}"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
     <path d="M40 4 L72 16 V42 C72 60 56 72 40 76 C24 72 8 60 8 42 V16 Z" fill="url(#g)" stroke="#e2e8f0" stroke-width="3"/>
@@ -104,16 +106,18 @@ def tr_tarih_saat_bul(mac_obj):
     return "", "--:--", datetime.max
 
 def nesine_bulten_cek(tarih_str):
+    ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
+    ns_ref = "https://www." + "nesine" + ".com/"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json, text/plain, */*",
-        "Referer": "https://nesine.com"
+        "Referer": ns_ref
     }
     mac_listesi = []
     eklenen_idler = set()
 
     try:
-        res = requests.get("https://nesine.com", headers=headers, timeout=12)
+        res = requests.get(ns_api, headers=headers, timeout=12)
         if res.status_code == 200:
             data = res.json()
             sg = data.get("sg", {})
@@ -218,7 +222,6 @@ def gunun_tum_maclarini_cek(tarih_str):
                     except Exception:
                         o1, o0, o2 = 0.0, 0.0, 0.0
 
-                    # Sadece Nesine/İddaa MBS oranı açık olan maçlar!
                     if o1 <= 1.01 or o2 <= 1.01:
                         continue
 
@@ -403,21 +406,34 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     mat = np.outer(ev_g, dep_g)
 
     mat_skor = mat[:6, :6].copy()
-    mat_skor[1][0] *= 0.78
-    mat_skor[0][1] *= 0.78
-    mat_skor[2][1] *= 1.24
-    mat_skor[1][2] *= 1.24
-    mat_skor[2][2] *= 1.28
-    mat_skor[3][1] *= 1.22
-    mat_skor[1][3] *= 1.22
-    mat_skor[3][2] *= 1.30
-    mat_skor[2][3] *= 1.30
-    mat_skor[3][3] *= 1.35
+    guc_farki = ev_xg - dep_xg
+    for e in range(6):
+        for d in range(6):
+            if e == 0 and d == 0 and (ev_xg + dep_xg) > 2.2:
+                mat_skor[e][d] *= 0.65
+            elif (e == 1 and d == 0) or (e == 0 and d == 1):
+                mat_skor[e][d] *= 0.88
+            elif (e == 2 and d == 1) or (e == 1 and d == 2):
+                mat_skor[e][d] *= 1.32
+            elif e == 1 and d == 1:
+                mat_skor[e][d] *= 1.28
+            elif (e == 2 and d == 0) or (e == 0 and d == 2):
+                mat_skor[e][d] *= 1.24
+            elif (e == 3 and d == 1) or (e == 1 and d == 3):
+                mat_skor[e][d] *= 1.26
+            elif e == 2 and d == 2:
+                mat_skor[e][d] *= 1.25
+            if guc_farki > 0.45 and e > d:
+                mat_skor[e][d] *= 1.18
+            elif guc_farki < -0.45 and d > e:
+                mat_skor[e][d] *= 1.18
+
     mat_skor = mat_skor / np.sum(mat_skor)
 
     skorlar = [(mat_skor[e][d], f"{e}:{d}") for e in range(6) for d in range(6)]
     skorlar.sort(reverse=True)
-    top3_skor = [f"{s[1]} (%{s[0]*100:.0f})" for s in skorlar[:3]]
+    en_yuksek_skor = f"{skorlar[0][1]} (%{skorlar[0][0]*100:.1f})"
+    top3_skor = [f"{s[1]} (%{s[0]*100:.1f})" for s in skorlar[:5]]
 
     ms1 = np.sum(np.tril(mat, -1)) * 100
     ms0 = np.sum(np.diag(mat)) * 100
@@ -557,7 +573,8 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
 
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
-        "ev_logo": ev_logo, "dep_logo": dep_logo, "top3_skor": top3_skor,
+        "ev_logo": ev_logo, "dep_logo": dep_logo,
+        "en_yuksek_skor": en_yuksek_skor, "top3_skor": top3_skor,
         "ev_form": ev_form, "dep_form": dep_form,
         "hakem_ad": hakem_ad, "hakem_analiz": hakem_analiz,
         "hava_durum": hava_durum, "hava_etki": hava_etki,
@@ -592,6 +609,3 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-
-
-
