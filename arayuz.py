@@ -229,7 +229,7 @@ with col_ust2:
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
 
-with st.spinner("Nesine bülteni taranıyor ve en az 3 gol (2.5 ÜST) & 10+ korner potansiyelli maçlar hesaplanıyor..."):
+with st.spinner("Nesine bülteni taranıyor ve maçlar saatine göre sıralanıyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
 
 tum_maclar = [
@@ -264,26 +264,27 @@ with sekme1:
             hizli_an = gercek_veri_ve_analiz(m, hizli_mod=True)
             ust25_p = hizli_an["ust25"]
             ust35_p = hizli_an["ust35"]
-            _, saat_tr, _ = tr_tarih_saat_bul(m)
+            _, saat_tr, tr_dt_val = tr_tarih_saat_bul(m)
             l_ad = (m.get("league") or {}).get("name", "")
             etiket_rozet = f"🔥 3+ Gol: %{ust25_p:.0f}" if ust25_p >= 55 else f"⚽ 3+ Gol: %{ust25_p:.0f}"
-            etiket = f"[{etiket_rozet} | 🕒 {saat_tr}] {m['name']} ({l_ad})"
-            bol_gollu_adaylar.append((ust25_p, ust35_p, saat_tr, etiket, m))
+            etiket = f"[🕒 {saat_tr} | {etiket_rozet}] {m['name']} ({l_ad})"
+            bol_gollu_adaylar.append((tr_dt_val, ust25_p, ust35_p, saat_tr, etiket, m))
 
-        bol_gollu_adaylar.sort(key=lambda x: x[0], reverse=True)
+        # Maçları başlama saatine göre (en erken saatten en geç saate) sırala
+        bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
 
-        on_plana_cikanlar = [x for x in bol_gollu_adaylar if x[0] >= 55.0][:6]
+        on_plana_cikanlar = sorted([x for x in bol_gollu_adaylar if x[1] >= 55.0], key=lambda x: x[1], reverse=True)[:3]
         if on_plana_cikanlar:
             st.markdown("#### 🔥 Öne Çıkan En Az 3 Gol (2.5 ÜST & Üzeri) Potansiyelli Maçlar")
             st.caption("İlk 11, hakem yönetimi, hava durumu ve son 6 maç gol temposuna göre 3 gol altındaki maçlar elenmiştir.")
             oc1, oc2, oc3 = st.columns(3)
-            for i, (u25, u35, s_tr, _, m_on) in enumerate(on_plana_cikanlar[:3]):
+            for i, (_, u25, u35, s_tr, _, m_on) in enumerate(on_plana_cikanlar):
                 hedef_col = [oc1, oc2, oc3][i]
                 with hedef_col:
                     st.info(f"**🕒 {s_tr} | {m_on['name']}**\n\n🎯 **En Az 3 Gol (2.5 ÜST): %{u25:.1f}** | 4+ Gol: **%{u35:.1f}**")
 
-        secenekler = {x[3]: x[4] for x in bol_gollu_adaylar}
-        secim = st.selectbox(f"🟡 En Az 3 Gol Olasılığına Göre Sıralı Nesine Bülteni ({len(bol_gollu_adaylar)} Maç):", list(secenekler.keys()))
+        secenekler = {x[4]: x[5] for x in bol_gollu_adaylar}
+        secim = st.selectbox(f"🟡 Maç Saatine Göre Sıralı Nesine Bülteni ({len(bol_gollu_adaylar)} Maç):", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
