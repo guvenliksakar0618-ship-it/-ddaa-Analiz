@@ -566,7 +566,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     dep_iy_05_ust = (1 - iy_dep_g[0]) * 100
     dep_iy_15_ust = (1 - (iy_dep_g[0] + iy_dep_g[1])) * 100
 
-    # Tüm İY/MS Geçiş Olasılıkları (1/2, 2/1, 0/1, 1/0, 0/2, 2/0)
+    iht_0_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) == (d1 + d2)) * 100
     iht_1_2 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 > d1 and (e1 + e2) < (d1 + d2)) * 100
     iht_2_1 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 < d1 and (e1 + e2) > (d1 + d2)) * 100
     iht_0_1 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) > (d1 + d2)) * 100
@@ -722,7 +722,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "ev_iy_05_ust": ev_iy_05_ust, "ev_iy_15_ust": ev_iy_15_ust,
         "dep_iy_05_ust": dep_iy_05_ust, "dep_iy_15_ust": dep_iy_15_ust,
         "y2_05_ust": y2_05_ust,
-        "iht_1_2": iht_1_2, "iht_2_1": iht_2_1,
+        "iht_0_0": iht_0_0, "iht_1_2": iht_1_2, "iht_2_1": iht_2_1,
         "iht_0_1": iht_0_1, "iht_1_0": iht_1_0, "iht_0_2": iht_0_2, "iht_2_0": iht_2_0,
         "dakika_araliklari": dakika_araliklari,
         "ev_dk_yogunluk": ev_dk_yogunluk, "dep_dk_yogunluk": dep_dk_yogunluk,
