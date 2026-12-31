@@ -304,10 +304,11 @@ with sekme1:
         renkli_kutu_ciz(r3c3, "4.5 ALT", sonuc["alt45"], "MS 4.5 A / Ü", "linear-gradient(135deg, #059669, #065f46)")
         renkli_kutu_ciz(r3c4, "+6 GOL", sonuc["gol_6_arti"], "MS 6 ve Üzeri Gol", "linear-gradient(135deg, #e11d48, #881337)")
 
-        r4c1, r4c2, r4c3 = st.columns(3)
-        renkli_kutu_ciz(r4c1, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
-        renkli_kutu_ciz(r4c2, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
-        renkli_kutu_ciz(r4c3, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
+        r4c1, r4c2, r4c3, r4c4 = st.columns(4)
+        renkli_kutu_ciz(r4c1, "0'DAN 0 (İY 0 / MS 0)", sonuc["iht_0_0"], "İlk Yarı & Maç Berabere", "linear-gradient(135deg, #0d9488, #115e59)", ondalik=2)
+        renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
+        renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
+        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
 
         r5c1, r5c2, r5c3 = st.columns(3)
         renkli_kutu_ciz(r5c1, "1'DEN 0 (İY 1 / MS 0)", sonuc["iht_1_0"], "İlk Yarı Ev Önde / Maç Berabere", "linear-gradient(135deg, #b45309, #78350f)", ondalik=2)
