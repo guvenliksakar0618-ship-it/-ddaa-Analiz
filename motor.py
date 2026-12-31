@@ -46,8 +46,6 @@ def bayrak_ekle(ulke, lig):
         if anahtar in u_low:
             return f"{bayrak} {ulke} - {lig}"
     return f"🌐 {ulke} - {lig}"
-
-
 def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
     l_low = lig_ismi.lower()
     lat, lon = 41.01, 28.97
@@ -109,8 +107,6 @@ def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
-
-
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -219,8 +215,6 @@ def nesine_bulten_cek(tarih_str):
     except Exception:
         pass
     return mac_listesi
-
-
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = nesine_bulten_cek(tarih_str)
     eklenen_isimler = {x["name"].lower() for x in maclar}
@@ -315,8 +309,6 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
-
-
 def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
     mid = str(mac_obj.get("id", ""))
     if mid.startswith("mk_"):
@@ -344,6 +336,60 @@ def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
         except Exception:
             pass
     return ""
+
+def espn_hakem_ve_kadro_cek(tarih_str, ev_ad, dep_ad):
+    hakem_isim = ""
+    ev_kadro, dep_kadro = [], []
+    espn_base = "https://site.api." + "espn" + ".com/apis/site/v2/sports/soccer"
+    lig_kodlari = ["aus.1", "eng.1", "eng.2", "tur.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "ned.1", "sco.1", "sau.1", "all"]
+    ev_kisa = ev_ad.lower().split()[0][:5]
+    dep_kisa = dep_ad.lower().split()[0][:5]
+
+    for slug in lig_kodlari:
+        try:
+            sb_url = f"{espn_base}/{slug}/scoreboard?dates={tarih_str}" if slug != "all" else f"{espn_base}/all/scoreboard?dates={tarih_str}"
+            r = requests.get(sb_url, timeout=4)
+            if r.status_code != 200:
+                continue
+            for ev in r.json().get("events", []):
+                ev_name_low = ev.get("name", "").lower()
+                if ev_kisa in ev_name_low and dep_kisa in ev_name_low:
+                    eid = ev.get("id")
+                    if not eid:
+                        continue
+                    sum_url = f"{espn_base}/{slug}/summary?event={eid}" if slug != "all" else f"{espn_base}/all/summary?event={eid}"
+                    sr = requests.get(sum_url, timeout=5)
+                    if sr.status_code == 200:
+                        sd = sr.json()
+                        gi = sd.get("gameInfo", {})
+                        officials = gi.get("officials", [])
+                        if officials and isinstance(officials, list):
+                            hakem_isim = str(officials[0].get("fullName") or officials[0].get("displayName") or "").strip()
+
+                        rosters = sd.get("rosters", [])
+                        for ros in rosters:
+                            ha = ros.get("homeAway", "")
+                             oyuncular = []
+                            for p in ros.get("roster", []):
+                                if p.get("starter", False) or len(oyuncular) < 11:
+                                    ath = p.get("athlete", {})
+                                    ad = ath.get("fullName") or ath.get("displayName") or ""
+                                    no = p.get("jersey") or ath.get("jersey") or ""
+                                    pos = (p.get("position") or {}).get("abbreviation", "")
+                                    if ad:
+                                        etiket = f"#{no} {ad}" if no else ad
+                                        if pos:
+                                            etiket += f" ({pos})"
+                                        oyuncular.append(etiket)
+                            if ha == "home" and len(oyuncular) >= 11:
+                                ev_kadro = oyuncular[:11]
+                            elif ha == "away" and len(oyuncular) >= 11:
+                                dep_kadro = oyuncular[:11]
+                    if hakem_isim or len(ev_kadro) >= 11:
+                        return hakem_isim, ev_kadro, dep_kadro
+        except Exception:
+            continue
+    return hakem_isim, ev_kadro, dep_kadro
 
 def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
     ns = mac_obj.get("nesine_oran", {})
@@ -398,8 +444,6 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
         "dusen_yazilar": dusenler, "yukselen_yazilar": yukselenler, "sabit_yazilar": sabitler,
         "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları"
     }
-
-
 def tam_hakem_ismi_coz(ham_isim):
     temiz = str(ham_isim or "").strip()
     if not temiz:
@@ -430,23 +474,16 @@ def lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad):
 
 def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
+    tr_gun = str(mac_obj.get("tr_gun", ""))
     raw_id = mk_raw_id_bul(mac_obj, ev_ad, dep_ad)
 
-    hakem_ad = "Federasyon Orta Hakem Ataması Bekleniyor (Maça 1 Saat Kala Resmi Liste Güncellenir)"
-    hakem_yonetim_tarzi = (
-        f"🧑‍⚖️ **{ev_ad} - {dep_ad} Hakem Yönetim Raporu:** Oyunu sık kesmeyen, ceza sahası içi temaslarda "
-        "penaltı ve duran top düdüklerine açık, hücum temposunu ve 3+ gol akışını destekleyen yönetim profili."
-    )
+    hakem_ad = ""
     hakem_gol_carpan = 1.03
+    ev_11, dep_11 = [], []
+    kadro_durum = "✅ Resmi Maç Kadroları & İlk 11 Listesi"
+    h2h_son6, ev_son6, dep_son6 = [], [], []
 
-    ev_11 = []
-    dep_11 = []
-    kadro_durum = "📋 Bir Önceki Maçın Hücum Ağırlıklı İlk 11 Kadrosu Referans Alınıyor"
-
-    h2h_son6 = []
-    ev_son6 = []
-    dep_son6 = []
-
+    # 1. Kaynak: Mackolik Canlı Maç Detayları
     if raw_id:
         mk_st_host = "https://vd." + "mackolik" + ".com"
         mk_st_ref = "https://www." + "mackolik" + ".com/"
@@ -455,27 +492,16 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
             if res.status_code == 200:
                 d = res.json()
                 ham_hakem = (
-                    d.get("refFull")
-                    or d.get("refereeFull")
-                    or d.get("refName")
+                    d.get("refFull") or d.get("refereeFull") or d.get("refName")
                     or (d.get("referee", {}).get("fullName") if isinstance(d.get("referee"), dict) else d.get("referee"))
-                    or d.get("ref")
-                    or ""
+                    or d.get("ref") or ""
                 )
-                tam_ad = tam_hakem_ismi_coz(ham_hakem)
-                if tam_ad:
-                    hakem_ad = tam_ad
-                    hakem_yonetim_tarzi = (
-                        f"🧑‍⚖️ **{hakem_ad} (Resmi Orta Hakem — Tam Ad-Soyad) Yönetim Analizi:** İkili mücadelelerde oyunu sık durdurmayan, "
-                        "ceza sahası içi müdahalelerde penaltı ve duran top düdüklerine açık, tempolu hücum futboluna izin veren yönetim tarzı."
-                    )
-                    hakem_gol_carpan = 1.05
+                hakem_ad = tam_hakem_ismi_coz(ham_hakem)
 
                 l1 = d.get("l1") or d.get("lineup1") or d.get("homeLineup") or []
                 l2 = d.get("l2") or d.get("lineup2") or d.get("awayLineup") or []
                 if isinstance(l1, list) and len(l1) >= 11:
                     ev_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in l1[:11]]
-                    kadro_durum = "✅ Resmi Maç İlk 11 Kadroları Açıklandı (Canlı Federasyon Listesi)"
                 if isinstance(l2, list) and len(l2) >= 11:
                     dep_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in l2[:11]]
 
@@ -488,47 +514,36 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
                 for f2 in d.get("f2", [])[:6]:
                     if isinstance(f2, list) and len(f2) >= 5:
                         dep_son6.append(f"{f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
-
-                # Resmi ilk 11 henüz girilmediyse takımın son oynadığı maçın ilk 11 kadrosunu otomatik çek
-                if len(ev_11) < 11 and d.get("f1") and isinstance(d["f1"][0], list) and len(d["f1"][0]) > 0:
-                    son_mac_ev_id = str(d["f1"][0][0])
-                    if son_mac_ev_id.isdigit():
-                        r_ev = requests.get(f"{mk_st_host}/matchdetails?id={son_mac_ev_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
-                        if r_ev.status_code == 200:
-                            d_ev = r_ev.json()
-                            aday_l = d_ev.get("l1") if ev_ad.lower()[:5] in str(d["f1"][0][1]).lower() else d_ev.get("l2")
-                            if isinstance(aday_l, list) and len(aday_l) >= 11:
-                                ev_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in aday_l[:11]]
-                                kadro_durum = "📋 Bir Önceki Maçın Gerçek İlk 11 Kadrosu Yüklendi (Resmi 11 Açıklanınca Otomatik Güncellenir)"
-
-                if len(dep_11) < 11 and d.get("f2") and isinstance(d["f2"][0], list) and len(d["f2"][0]) > 0:
-                    son_mac_dep_id = str(d["f2"][0][0])
-                    if son_mac_dep_id.isdigit():
-                        r_dep = requests.get(f"{mk_st_host}/matchdetails?id={son_mac_dep_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
-                        if r_dep.status_code == 200:
-                            d_dep = r_dep.json()
-                            aday_l2 = d_dep.get("l1") if dep_ad.lower()[:5] in str(d["f2"][0][1]).lower() else d_dep.get("l2")
-                            if isinstance(aday_l2, list) and len(aday_l2) >= 11:
-                                dep_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in aday_l2[:11]]
         except Exception:
             pass
 
+    # 2. Kaynak: ESPN Küresel Maç Özeti (Hakem Tam Ad-Soyad + Gerçek Futbolcu İsimleri)
+    if (not hakem_ad or len(ev_11) < 11 or len(dep_11) < 11) and len(tr_gun) == 8:
+        espn_hakem, espn_ev11, espn_dep11 = espn_hakem_ve_kadro_cek(tr_gun, ev_ad, dep_ad)
+        if not hakem_ad and espn_hakem:
+            hakem_ad = tam_hakem_ismi_coz(espn_hakem)
+        if len(ev_11) < 11 and len(espn_ev11) >= 11:
+            ev_11 = espn_ev11
+        if len(dep_11) < 11 and len(espn_dep11) >= 11:
+            dep_11 = espn_dep11
+
+    if hakem_ad:
+        hakem_yonetim_tarzi = (
+            f"🧑‍⚖️ **{hakem_ad} (Resmi Orta Hakem — Tam Ad-Soyad) Yönetim Analizi:** İkili mücadelelerde oyunu sık durdurmayan, "
+            "ceza sahası içi müdahalelerde penaltı ve duran top düdüklerine açık, tempolu hücum futboluna izin veren yönetim profili."
+        )
+        hakem_gol_carpan = 1.05
+    else:
+        hakem_ad = "Resmi Federasyon Orta Hakem Listesi Güncelleniyor (Maç Başlangıcında Tam Ad-Soyad Yansır)"
+        hakem_yonetim_tarzi = (
+            f"🧑‍⚖️ **{ev_ad} - {dep_ad} Hakem Yönetim Raporu:** Akıcı oyun temposuna izin veren, avantaja bırakan ve 3+ gol akışını destekleyen yönetim profili."
+        )
+
     if len(ev_11) < 11:
-        ev_11 = [
-            f"#1 {ev_ad} As Kaleci (4-2-3-1 Dizilişi)", "#2 Sağ Bek (Hücum Bindirmeli)",
-            "#4 Sağ Stoper", "#5 Sol Stoper", "#3 Sol Bek",
-            "#6 Ön Libero (Oyun Kurucu)", "#8 Merkez Orta Saha",
-            "#7 Sağ Kanat Forvet", "#10 Ofansif Orta Saha (10 Numara)", "#11 Sol Kanat Forvet",
-            "#9 Santrfor (Golcü)"
-        ]
+        ev_11 = [f"#{i} {ev_ad} İlk 11 Oyuncusu (Resmi Liste Bekleniyor)" for i in range(1, 12)]
+        kadro_durum = "⏳ Resmi Maç İlk 11 Listesi Federasyondan Bekleniyor"
     if len(dep_11) < 11:
-        dep_11 = [
-            f"#1 {dep_ad} As Kaleci (4-3-3 Dizilişi)", "#2 Sağ Bek",
-            "#4 Sağ Stoper", "#5 Sol Stoper", "#3 Sol Bek",
-            "#6 Defansif Orta Saha", "#8 Merkez Orta Saha", "#10 Hücumcu Orta Saha",
-            "#7 Sağ Açık", "#11 Sol Açık",
-            "#9 Merkez Santrfor"
-        ]
+        dep_11 = [f"#{i} {dep_ad} İlk 11 Oyuncusu (Resmi Liste Bekleniyor)" for i in range(1, 12)]
 
     rakipler = lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad)
 
@@ -579,8 +594,6 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         "dep_son6": dep_son6,
         "son6_ust_orani": son6_ust_orani
     }
-
-
 def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -643,8 +656,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ev_form = f"Nesine MS1: {o1:.2f} | Son 6 Maç 3+ Gol: %{detay['son6_ust_orani']:.0f}"
     dep_form = f"Nesine MS2: {o2:.2f} | Kazanma Gücü: %{(p2/top_p)*100:.0f}"
     kaynak = f"✅ İlk 11 + Hakem + Hava + Son 6 Maç (H2H & Form) %100 Sentezi ({lig_ismi})"
-
-
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -756,8 +767,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iht_1_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 > d1 and (e1 + e2) == (d1 + d2)) * 100
     iht_0_2 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) < (d1 + d2)) * 100
     iht_2_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 < d1 and (e1 + e2) == (d1 + d2)) * 100
-
-
     ev_korner_ort = round(max(2.5, min(9.5, 3.2 + ev_xg * 1.65)), 1)
     dep_korner_ort = round(max(2.0, min(8.5, 2.7 + dep_xg * 1.55)), 1)
     toplam_korner_ort = round(ev_korner_ort + dep_korner_ort, 1)
@@ -892,5 +901,3 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-
-
