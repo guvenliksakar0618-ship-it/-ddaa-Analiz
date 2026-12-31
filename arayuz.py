@@ -419,3 +419,29 @@ with sekme4:
             <b>{secilen_tarih_yazili} {b_saat} TSİ</b> — 🏠 {b_ev} <b>{b_comps[0].get('score', '0')} - {b_comps[1].get('score', '0')}</b> ✈️ {b_dep}
         </div>
         """, unsafe_allow_html=True)
+def kadro_hakem_eksik_bolumu_ciz(sonuc, ev_ad, dep_ad):
+    if not isinstance(sonuc, dict):
+        return
+    st.markdown("### 🧑‍⚖️ Hakem, Kadro & Eksikler")
+    st.caption(f"{sonuc.get('kadro_durum', '-')} | {sonuc.get('kadro_guncelleme', '-')}")
+    st.write(f"**Hakem:** {sonuc.get('hakem_ad', '-')}")
+
+    c1, c2 = st.columns(2)
+    for col, takim, g_k, o_k, e_k in [
+        (c1, ev_ad, "ev_11", "ev_onceki_11", "ev_eksik"),
+        (c2, dep_ad, "dep_11", "dep_onceki_11", "dep_eksik"),
+    ]:
+        with col:
+            guncel = list(sonuc.get(g_k) or [])
+            onceki = list(sonuc.get(o_k) or [])
+            eksik = list(sonuc.get(e_k) or [])
+            st.markdown(f"**{takim} — İlk 11**")
+            for i, p in enumerate(guncel[:11], 1):
+                st.write(f"{i}. {p}")
+            with st.expander("Önceki İlk 11"):
+                for i, p in enumerate(onceki[:11], 1):
+                    st.write(f"{i}. {p}")
+            with st.expander("Sakat / Cezalı"):
+                for x in eksik:
+                    st.write(f"• {x}")
+                    
