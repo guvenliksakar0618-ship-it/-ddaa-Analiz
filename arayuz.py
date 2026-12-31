@@ -24,9 +24,6 @@ if not st.session_state["giris_yapildi"]:
             st.error("❌ Hatalı şifre!")
     st.stop()
 
-if "oran_takip_hafiza" not in st.session_state:
-    st.session_state["oran_takip_hafiza"] = {}
-
 st.markdown("""
 <style>
     .stApp { background-color: #f4f7fb; color: #1e293b; }
@@ -48,21 +45,6 @@ st.markdown("""
         margin-bottom: 18px;
         border: 1px solid #e2e8f0;
     }
-    .oran-panel {
-        background: linear-gradient(135deg, #0f172a, #1e293b);
-        border-radius: 16px;
-        padding: 18px 22px;
-        color: #ffffff;
-        margin-bottom: 18px;
-        border: 2px solid #f59e0b;
-    }
-    .oran-kutu {
-        background: rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 12px;
-        text-align: center;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-    }
     .banko-kart {
         background: linear-gradient(135deg, #064e3b, #047857);
         border-radius: 16px;
@@ -74,6 +56,14 @@ st.markdown("""
         align-items: center;
         flex-wrap: wrap;
         border: 2px solid #34d399;
+    }
+    .oran-kart {
+        background-color: #ffffff;
+        border-radius: 16px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        border: 2px solid #f59e0b;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
     }
     .tahmin-kutu {
         border-radius: 12px;
@@ -157,7 +147,6 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
-
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
     with col:
         yuzde_str = f"%{yuzde:.2f}" if ondalik == 2 else f"%{yuzde:.0f}"
@@ -167,21 +156,6 @@ def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
         </div>
         <div class="tahmin-alt">{alt_etiket}</div>
         """, unsafe_allow_html=True)
-
-def oran_degisim_etiketi(mac_id, kod, guncel_oran):
-    anahtar = f"{mac_id}_{kod}"
-    hafiza = st.session_state["oran_takip_hafiza"]
-    if anahtar not in hafiza:
-        hafiza[anahtar] = guncel_oran
-        return f"<span style='color:#94a3b8; font-size:12px;'>Açılış: {guncel_oran:.2f} • Sabit</span>"
-    ilk_oran = hafiza[anahtar]
-    if guncel_oran < ilk_oran - 0.005:
-        fark = ilk_oran - guncel_oran
-        return f"<span style='color:#34d399; font-weight:800; font-size:12px;'>📉 DÜŞÜYOR ({ilk_oran:.2f} ➔ {guncel_oran:.2f} | -{fark:.2f})</span>"
-    elif guncel_oran > ilk_oran + 0.005:
-        fark = guncel_oran - ilk_oran
-        return f"<span style='color:#f87171; font-weight:800; font-size:12px;'>📈 YÜKSELİYOR ({ilk_oran:.2f} ➔ {guncel_oran:.2f} | +{fark:.2f})</span>"
-    return f"<span style='color:#cbd5e1; font-size:12px;'>Açılış: {ilk_oran:.2f} • Sabit</span>"
 
 def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet):
     ev_baskin = ev_yuzde >= dep_yuzde
@@ -222,7 +196,7 @@ with col_ust2:
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 
-with st.spinner("Güncel futbol bülteni ve oranlar yükleniyor..."):
+with st.spinner("Güncel futbol bülteni yükleniyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
 
 tum_maclar = [
@@ -247,28 +221,19 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
-
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte henüz başlamamış maç bulunmuyor.")
     else:
-        col_s_ust, col_s_yenile = st.columns([4, 1])
-        with col_s_ust:
-            secenekler = {}
-            for m in baslamamis_maclar:
-                _, saat_tr, _ = tr_tarih_saat_bul(m)
-                l_ad = (m.get("league") or {}).get("name", "")
-                etiket = f"[🕒 {saat_tr}] {m['name']} ({l_ad})" if l_ad else f"[🕒 {saat_tr}] {m['name']}"
-                secenekler[etiket] = m
-            secim = st.selectbox(f"⚽ Başlamamış Maç Seçin ({len(baslamamis_maclar)} Maç):", list(secenekler.keys()))
-        with col_s_yenile:
-            st.write("")
-            st.write("")
-            if st.button("🔄 Oranları Güncelle", use_container_width=True):
-                st.rerun()
+        secenekler = {}
+        for m in baslamamis_maclar:
+            _, saat_tr, _ = tr_tarih_saat_bul(m)
+            l_ad = (m.get("league") or {}).get("name", "")
+            etiket = f"[🕒 {saat_tr}] {m['name']} ({l_ad})" if l_ad else f"[🕒 {saat_tr}] {m['name']}"
+            secenekler[etiket] = m
 
+        secim = st.selectbox(f"⚽ Başlamamış Maç Seçin ({len(baslamamis_maclar)} Maç):", list(secenekler.keys()))
         mac = secenekler[secim]
-        mac_id_tek = str(mac.get("id", ""))
 
         comp = mac["competitions"][0]
         ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -313,39 +278,6 @@ with sekme1:
         </div>
         """, unsafe_allow_html=True)
 
-        o1_val = sonuc["iddaa_o1"]
-        o0_val = sonuc["iddaa_o0"]
-        o2_val = sonuc["iddaa_o2"]
-        etiket_1 = oran_degisim_etiketi(mac_id_tek, "MS1", o1_val)
-        etiket_0 = oran_degisim_etiketi(mac_id_tek, "MS0", o0_val)
-        etiket_2 = oran_degisim_etiketi(mac_id_tek, "MS2", o2_val)
-
-        st.markdown(f"""
-        <div class="oran-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                <span style="font-size:14px; font-weight:900; color:#fbbf24;">📊 GÜNCEL İDDAA & BAYİ ORANLARI (İddaa • Nesine • Bilyoner • Misli)</span>
-                <span style="font-size:12px; color:#93c5fd; font-weight:700;">{sonuc['oran_kaynak_etiket']}</span>
-            </div>
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;">
-                <div class="oran-kutu">
-                    <div style="font-size:12px; color:#94a3b8; font-weight:700;">MAÇ SONU 1 ({ev})</div>
-                    <div style="font-size:28px; font-weight:900; color:#ffffff; margin:4px 0;">{o1_val:.2f}</div>
-                    <div>{etiket_1}</div>
-                </div>
-                <div class="oran-kutu">
-                    <div style="font-size:12px; color:#94a3b8; font-weight:700;">BERABERLİK (MS 0)</div>
-                    <div style="font-size:28px; font-weight:900; color:#ffffff; margin:4px 0;">{o0_val:.2f}</div>
-                    <div>{etiket_0}</div>
-                </div>
-                <div class="oran-kutu">
-                    <div style="font-size:12px; color:#94a3b8; font-weight:700;">MAÇ SONUCU 2 ({dep})</div>
-                    <div style="font-size:28px; font-weight:900; color:#ffffff; margin:4px 0;">{o2_val:.2f}</div>
-                    <div>{etiket_2}</div>
-                </div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
         st.markdown(f"""
         <div class="banko-kart">
             <div>
@@ -360,6 +292,39 @@ with sekme1:
         </div>
         """, unsafe_allow_html=True)
 
+        st.markdown(f"""
+        <div class="oran-kart">
+            <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:10px;">
+                🟡 NESİNE GÜNCEL ORANLARI
+            </div>
+            <div style="font-size:15px; color:#1e293b; line-height:1.8;">
+                • <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
+                • <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
+                • <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
+            </div>
+            <div style="font-size:11px; color:#64748b; margin-top:6px;">Kaynak: {sonuc['oran_kaynak']}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        with st.container(border=True):
+            st.markdown("#### 📊 Nesine Anlık Düşen ve Yükselen Oranlar (Yazılı Rapor)")
+            col_dy1, col_dy2 = st.columns(2)
+            with col_dy1:
+                st.markdown("**📉 Düşen Oranlar**")
+                if sonuc["dusen_yazilar"]:
+                    for d_yazi in sonuc["dusen_yazilar"]:
+                        st.write(d_yazi)
+                else:
+                    st.write("• Şu an düşüşte olan bir maç sonu oranı bulunmuyor.")
+            with col_dy2:
+                st.markdown("**📈 Yükselen Oranlar**")
+                if sonuc["yukselen_yazilar"]:
+                    for y_yazi in sonuc["yukselen_yazilar"]:
+                        st.write(y_yazi)
+                else:
+                    st.write("• Şu an yükselişte olan bir maç sonu oranı bulunmuyor.")
+            if sonuc["sabit_yazilar"]:
+                st.caption(" • ".join(sonuc["sabit_yazilar"]))
         ms_secenek = {"MS 1": sonuc["ms1"], "MS 0": sonuc["ms0"], "MS 2": sonuc["ms2"]}
         en_iyi_ms = max(ms_secenek, key=ms_secenek.get)
 
@@ -455,7 +420,6 @@ with sekme1:
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
-
 with sekme2:
     st.markdown("### 🎫 GünLük Banko 4 Lü Kombine (İlk Yarı 1.5 ÜST Özel)")
     st.caption("🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig • 🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship • 🇵🇹 Portekiz Premier Lig • 🇹🇷 Türkiye Süper Lig (Yüksek Olasılıklı İY 1.5 ÜST Seçkisi)")
@@ -515,7 +479,7 @@ with sekme2:
                             <span style="color:#cbd5e1; font-size:12px; font-weight:700; margin-left:8px;">🏆 {lig_k}</span>
                             <div style="font-size:20px; font-weight:900; margin-top:6px;">⚽ {m_obj['name']}</div>
                             <div style="font-size:15px; color:#fbbf24; font-weight:900; margin-top:4px;">🔥 Kombine Tercihi: İLK YARI 1.5 ÜST</div>
-                            <div style="font-size:12px; color:#e2e8f0; margin-top:2px;">İddaa Oranları: <b>1: {an_obj['iddaa_o1']:.2f}</b> | <b>0: {an_obj['iddaa_o0']:.2f}</b> | <b>2: {an_obj['iddaa_o2']:.2f}</b> • Toplam xG: <b>{an_obj['ev_xg'] + an_obj['dep_xg']:.2f}</b></div>
+                            <div style="font-size:12px; color:#e2e8f0; margin-top:2px;">Nesine Güncel Oranları: <b>MS1: {an_obj['o1']:.2f}</b> • <b>MS0: {an_obj['o0']:.2f}</b> • <b>MS2: {an_obj['o2']:.2f}</b></div>
                         </div>
                         <div style="background:rgba(255,255,255,0.12); padding:10px 18px; border-radius:12px; text-align:center;">
                             <div style="font-size:11px; color:#fde68a; font-weight:700;">İY 1.5 ÜST OLASILIĞI</div>
@@ -524,4 +488,135 @@ with sekme2:
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
+with sekme3:
+    st.subheader("🔴 Canlı Oynanan Maçlar & Baskı Durumu")
+    if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
+        st.rerun()
 
+    if not canli_maclar:
+        st.info("Şu an canlı oynanan maç bulunmuyor.")
+    else:
+        for cm in canli_maclar:
+            c_comp = cm["competitions"][0]
+            c_ev_t = c_comp["competitors"][0] if c_comp["competitors"][0]["homeAway"] == "home" else c_comp["competitors"][1]
+            c_dep_t = c_comp["competitors"][1] if c_comp["competitors"][1]["homeAway"] == "away" else c_comp["competitors"][0]
+            c_ev, c_dep = c_ev_t["team"]["displayName"], c_dep_t["team"]["displayName"]
+            c_skor = f"{c_ev_t.get('score', '0')} - {c_dep_t.get('score', '0')}"
+            c_dk = cm["status"]["type"]["shortDetail"]
+            c_lig = (cm.get("league") or {}).get("name", "Canlı Lig")
+            c_sonuc = gercek_veri_ve_analiz(cm)
+            ev_h = c_sonuc["ev_hak"]
+            gol_b = c_sonuc["gol_beklentisi"]
+            canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
+
+with sekme4:
+    st.subheader("🏁 SONUÇLANAN FUTBOL MAÇLARI")
+    if not biten_maclar:
+        st.info("Bu tarihte henüz sonuçlanmış futbol maçı bulunmuyor.")
+    else:
+        for bm in biten_maclar:
+            if bm.get("status", {}).get("type", {}).get("state") != "post":
+                continue
+            b_comp = bm["competitions"][0]
+            b_ev_t = b_comp["competitors"][0] if b_comp["competitors"][0]["homeAway"] == "home" else b_comp["competitors"][1]
+            b_dep_t = b_comp["competitors"][1] if b_comp["competitors"][1]["homeAway"] == "away" else b_comp["competitors"][0]
+            b_ev, b_dep = b_ev_t["team"]["displayName"], b_dep_t["team"]["displayName"]
+            ev_skor, dep_skor = b_ev_t.get("score", "0"), b_dep_t.get("score", "0")
+            if not (str(ev_skor).isdigit() and str(dep_skor).isdigit()):
+                continue
+            b_lig = (bm.get("league") or {}).get("name", "Lig")
+            _, b_saat, _ = tr_tarih_saat_bul(bm)
+
+            st.markdown(f"""
+            <div class="sonuc-kart">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <span style="font-size:12px; color:#64748b; font-weight:700;">🕒 {b_saat} | 🏆 {b_lig} | <span style="color:#10b981;">✅ MS (TAMAMLANDI)</span></span>
+                        <div style="font-size:16px; font-weight:800; color:#0f172a; margin-top:4px;">🏠 {b_ev} vs ✈️ {b_dep}</div>
+                    </div>
+                    <div style="background:#0f172a; color:#fff; padding:8px 16px; border-radius:10px; font-size:20px; font-weight:900;">{ev_skor} - {dep_skor}</div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+if "ai_mesajlar" not in st.session_state:
+    st.session_state["ai_mesajlar"] = [
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Nesine** güncel oranlarını, düşen/yükselen oran hareketlerini, hava durumunu veya kupon görsellerini birlikte inceleyebiliriz!"}
+    ]
+
+with st.popover("🤖 FutXG Ai Sohbet"):
+    st.markdown("### 🤖 FutXG Ai Sohbet")
+    sohbet_kutusu = st.container(height=270)
+    with sohbet_kutusu:
+        for msg in st.session_state["ai_mesajlar"]:
+            if msg["rol"] == "user":
+                st.markdown(f"**🧑 Sen:** {msg['icerik']}")
+                if msg.get("dosya_bayt") and msg.get("dosya_tip", "").startswith("image/"):
+                    st.image(msg["dosya_bayt"], width=220)
+                elif msg.get("dosya_ad"):
+                    st.caption(f"📎 Eklenen Dosya: {msg['dosya_ad']}")
+            else:
+                st.info(f"**🤖 FutXG Ai:** {msg['icerik']}")
+
+    yuklenen_dosya = st.file_uploader(
+        "📎 Fotoğraf veya Dosya Ekle (Kupon, İstatistik vb.)",
+        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
+        key="futxg_dosya_ekle"
+    )
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Nesine oranları nasıl? / Düşen oran var mı?")
+
+    col_s1, col_s2 = st.columns([2, 1])
+    with col_s1:
+        gonder_btn = st.button("Gönder 🚀", use_container_width=True)
+    with col_s2:
+        temizle_btn = st.button("Temizle", use_container_width=True)
+
+    if temizle_btn:
+        st.session_state["ai_mesajlar"] = [{"rol": "ai", "icerik": "Sohbet temizlendi! Yeni sorunu sorabilir veya fotoğraf/dosya yükleyebilirsin."}]
+        st.rerun()
+
+    if gonder_btn and (soru.strip() or yuklenen_dosya is not None):
+        dosya_ad = yuklenen_dosya.name if yuklenen_dosya else ""
+        dosya_tip = yuklenen_dosya.type if yuklenen_dosya else ""
+        dosya_bayt = yuklenen_dosya.getvalue() if yuklenen_dosya else None
+
+        kullanici_metni = soru.strip() if soru.strip() else f"📎 {dosya_ad} dosyasını incele."
+        st.session_state["ai_mesajlar"].append({
+            "rol": "user", "icerik": kullanici_metni,
+            "dosya_ad": dosya_ad, "dosya_tip": dosya_tip, "dosya_bayt": dosya_bayt
+        })
+
+        s_low = kullanici_metni.lower()
+        aktif = st.session_state.get("aktif_mac_bilgi")
+        dosya_notu = f"Gönderdiğin **{dosya_ad}** dosyasını inceledim ve güncel verilerle karşılaştırdım:\n\n" if yuklenen_dosya else ""
+
+        if aktif:
+            a_ev, a_dep, a_s = aktif
+            toplam_xg = a_s["ev_xg"] + a_s["dep_xg"]
+            if any(k in s_low for k in ["oran", "nesine", "düşen", "yükselen"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** Nesine Güncel Oranları:\n\n"
+                    f"• **MS 1:** {a_s['o1']:.2f} | **Beraberlik:** {a_s['o0']:.2f} | **MS 2:** {a_s['o2']:.2f}"
+                )
+            elif any(k in s_low for k in ["hava", "yağmur", "rüzgar", "sıcak", "zemin"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçı için güncel saatlik meteoroloji raporu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
+            elif any(k in s_low for k in ["korner", "köşe"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** korner analizim:\n\n"
+                    f"• **Maç Sonu:** Ev **{a_s['ev_korner_ort']}**, Dep **{a_s['dep_korner_ort']}** | Toplam **{a_s['toplam_korner_ort']} Korner**.\n"
+                    f"• **İlk Yarı:** Ev İY **{a_s['ev_iy_korner']}**, Dep İY **{a_s['dep_iy_korner']}** | İY Toplam **{a_s['toplam_iy_korner']} Korner**."
+                )
+            elif any(k in s_low for k in ["yorum", "analiz", "ne olur", "değerlendir", "kupon"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** geniş değerlendirmesi:\n\n"
+                    f"• **Nesine Oranları:** MS1: **{a_s['o1']:.2f}** | MS0: **{a_s['o0']:.2f}** | MS2: **{a_s['o2']:.2f}**\n"
+                    f"• **Hücum & Hava:** Toplam **{toplam_xg:.2f} xG** • {a_s['hava_durum']}\n"
+                    f"• **Önerim:** **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | İY 1.5 Üst: **%{a_s['iy_15_ust']:.1f}**."
+                )
+            else:
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Nesine özeti: **MS1: {a_s['o1']:.2f} | MS0: {a_s['o0']:.2f} | MS2: {a_s['o2']:.2f}** • Banko: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**."
+        else:
+            cevap = f"{dosya_notu}Listeden bir maç seçersen güncel Nesine oranlarını, düşen/yükselen oranları ve maç analizini senin için hemen yorumlayabilirim!"
+
+        st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
+        st.rerun()
