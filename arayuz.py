@@ -227,7 +227,7 @@ with col_ust2:
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
 
-with st.spinner("Nesine bülteni taranıyor ve en az 3 gol (2.5 ÜST) potansiyelli maçlar hesaplanıyor..."):
+with st.spinner("Nesine bülteni taranıyor ve en az 3 gol (2.5 ÜST) & 10+ korner potansiyelli maçlar hesaplanıyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
 
 tum_maclar = [
@@ -456,8 +456,8 @@ with sekme1:
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 with sekme2:
-    st.markdown("### 🎫 Günlük 4 Lü Kombine (İlk Yarı 1.5 ÜST • 8 Hazır Kupon)")
-    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Öncelik: İngiltere Premier Lig, Championship, Portekiz Premier Lig, Türkiye Süper Lig — Bültende yoksa günün en yüksek İY 1.5 ÜST maçları otomatik taranır.")
+    st.markdown("### 🎫 Günlük 4 Lü Kombine (10 ve Üzeri Toplam Korner • 8 Hazır Kupon)")
+    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Öncelik: İngiltere Premier Lig, Championship, Portekiz Premier Lig, Türkiye Süper Lig — Bültende yoksa günün **10 ve Üzeri Toplam Korner (9.5 Korner ÜST)** ihtimali en yüksek maçları otomatik taranır.")
 
     def oncelikli_lig_mi(mac_obj):
         m_ad = mac_obj.get("name", "")
@@ -482,19 +482,20 @@ with sekme2:
             continue
         _, s_tr, _ = tr_tarih_saat_bul(m)
         analiz_k = gercek_veri_ve_analiz(m, hizli_mod=True)
-        iy15_p = analiz_k["iy_15_ust"]
+        korner10_p = analiz_k["korner_95_ust"]
+        beklenen_korner = analiz_k["toplam_korner_ort"]
         if oncelikli_lig_mi(m):
-            oncelikli_havuz.append((iy15_p, s_tr, m, analiz_k))
+            oncelikli_havuz.append((korner10_p, beklenen_korner, s_tr, m, analiz_k))
         else:
-            genel_havuz.append((iy15_p, s_tr, m, analiz_k))
+            genel_havuz.append((korner10_p, beklenen_korner, s_tr, m, analiz_k))
 
     oncelikli_havuz.sort(key=lambda x: x[0], reverse=True)
     genel_havuz.sort(key=lambda x: x[0], reverse=True)
 
     if len(oncelikli_havuz) >= 4:
-        kaynak_notu = f"✅ Bültende bulunan **{len(oncelikli_havuz)}** öncelikli lig maçı ve günün en yüksek **İlk Yarı 1.5 ÜST** adayları birleştirilerek **8 adet 4'lü kombine kupon** oluşturuldu."
+        kaynak_notu = f"✅ Bültende bulunan **{len(oncelikli_havuz)}** öncelikli lig maçı ve günün en yüksek **10+ Toplam Korner (9.5 Korner ÜST)** adayları birleştirilerek **8 adet 4'lü kombine kupon** oluşturuldu."
     else:
-        kaynak_notu = f"🔄 Bültende bu tarihte 4 büyük lig (İngiltere PL/Championship, Portekiz PL, Türkiye Süper Lig) bulunmadığı için **00:00 otomatik taraması** ile günün en yüksek **İlk Yarı 1.5 ÜST** maçlarından **8 adet 4'lü kombine kupon** hazırlandı."
+        kaynak_notu = f"🔄 Bültende bu tarihte 4 büyük lig (İngiltere PL/Championship, Portekiz PL, Türkiye Süper Lig) bulunmadığı için **00:00 otomatik taraması** ile günün en yüksek **10+ Toplam Korner (9.5 Korner ÜST)** maçlarından **8 adet 4'lü kombine kupon** hazırlandı."
 
     birlesik_havuz = oncelikli_havuz + genel_havuz
 
@@ -527,13 +528,13 @@ with sekme2:
                 olusan_kuponlar.append(secim_4)
 
         for k_no, kupon_maclari in enumerate(olusan_kuponlar[:8], 1):
-            ort_iy15 = sum(x[0] for x in kupon_maclari) / 4.0
+            ort_korner_guven = sum(x[0] for x in kupon_maclari) / 4.0
             satirlar_html = ""
-            for m_idx, (iy_p, s_saat, m_obj, an_o) in enumerate(kupon_maclari, 1):
+            for m_idx, (k10_p, top_k_ort, s_saat, m_obj, an_o) in enumerate(kupon_maclari, 1):
                 l_isim = (m_obj.get("league") or {}).get("name", "Lig")
-                satirlar_html += f'<div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;"><div><span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_idx}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {s_saat} (TSİ)</span> <span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br><span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj["name"]}</span></div><div style="text-align:right;"><span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">İY 1.5 ÜST</span> <span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{iy_p:.1f}</span></div></div>'
+                satirlar_html += f'<div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;"><div><span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_idx}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {s_saat} (TSİ)</span> <span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br><span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj["name"]}</span> <span style="color:#a7f3d0; font-size:12px; font-weight:700;">(Ort. {top_k_ort} Korner)</span></div><div style="text-align:right;"><span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">🚩 10+ KORNER (9.5 ÜST)</span> <span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{k10_p:.1f}</span></div></div>'
 
-            kart_html = f'<div class="kombine-kart"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap;"><div style="font-size:19px; font-weight:900; color:#fde047;">🎫 KUPON #{k_no} — GÜNLÜK 4\'LÜ İY 1.5 ÜST KOMBİNE</div><div style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">Ortalama İY 1.5 ÜST Güveni: %{ort_iy15:.1f}</div></div>{satirlar_html}</div>'
+            kart_html = f'<div class="kombine-kart"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap;"><div style="font-size:19px; font-weight:900; color:#fde047;">🎫 KUPON #{k_no} — GÜNLÜK 4\'LÜ 10+ KORNER KOMBİNE</div><div style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">Ortalama 10+ Korner Güveni: %{ort_korner_guven:.1f}</div></div>{satirlar_html}</div>'
             st.markdown(kart_html, unsafe_allow_html=True)
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
@@ -589,7 +590,7 @@ with sekme4:
             """, unsafe_allow_html=True)
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **en az 3 gol (2.5 ÜST ve üzeri)** ihtimallerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **10+ korner / 3+ gol** ihtimallerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -611,7 +612,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: İY/MS skor ne olur? / 3 gol olur mu?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Korner kaç olur? / İY/MS skor ne olur?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -642,7 +643,13 @@ with st.popover("🤖 FutXG Ai Sohbet"):
             a_ev, a_dep, a_s = aktif
             en_3arti = a_s.get("en_yuksek_3arti_skor", a_s["top3_skor"][0])
             en_iy_ms = a_s.get("en_yuksek_iy_ms_3arti", "İY 1:0 / MS 2:1")
-            if any(k in s_low for k in ["iy", "ilk yarı", "skor", "kaç kaç"]):
+            if any(k in s_low for k in ["korner", "köşe"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** Korner Analizi:\n\n"
+                    f"• **Beklenen Toplam Korner:** **{a_s['toplam_korner_ort']} Korner** (Ev: {a_s['ev_korner_ort']} | Dep: {a_s['dep_korner_ort']})\n"
+                    f"• **10 ve Üzeri Korner (9.5 ÜST) Olasılığı:** **%{a_s['korner_95_ust']:.1f}**"
+                )
+            elif any(k in s_low for k in ["iy", "ilk yarı", "skor", "kaç kaç"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} - {a_dep}** İlk Yarı / Maç Sonu Skor Tahminim:\n\n"
                     f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
@@ -654,13 +661,13 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Hava Durumu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
             else:
                 cevap = (
-                    f"{dosya_notu}**{a_ev} vs {a_dep}** 3+ Gol & İY/MS Skor Özeti:\n\n"
-                    f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **3.5 ÜST:** %{a_s['ust35']:.1f}\n"
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** 3+ Gol, Korner & İY/MS Özeti:\n\n"
+                    f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **10+ Korner (9.5 ÜST):** %{a_s['korner_95_ust']:.1f}\n"
                     f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
                     f"• **Hava & Hakem:** {a_s['hava_durum']} • {a_s['hakem_ad']}"
                 )
         else:
-            cevap = f"{dosya_notu}Listeden bir maç seçersen İlk Yarı / Maç Sonu skor tahminlerini ve 3+ gol analizini senin için hemen yorumlayabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen 10+ korner tahminlerini, İlk Yarı / Maç Sonu skorlarını ve 3+ gol analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
