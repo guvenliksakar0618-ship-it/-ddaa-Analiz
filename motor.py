@@ -369,7 +369,7 @@ def espn_hakem_ve_kadro_cek(tarih_str, ev_ad, dep_ad):
                         rosters = sd.get("rosters", [])
                         for ros in rosters:
                             ha = ros.get("homeAway", "")
-                             oyuncular = []
+                            oyuncular = []
                             for p in ros.get("roster", []):
                                 if p.get("starter", False) or len(oyuncular) < 11:
                                     ath = p.get("athlete", {})
@@ -483,7 +483,6 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     kadro_durum = "✅ Resmi Maç Kadroları & İlk 11 Listesi"
     h2h_son6, ev_son6, dep_son6 = [], [], []
 
-    # 1. Kaynak: Mackolik Canlı Maç Detayları
     if raw_id:
         mk_st_host = "https://vd." + "mackolik" + ".com"
         mk_st_ref = "https://www." + "mackolik" + ".com/"
@@ -517,7 +516,6 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         except Exception:
             pass
 
-    # 2. Kaynak: ESPN Küresel Maç Özeti (Hakem Tam Ad-Soyad + Gerçek Futbolcu İsimleri)
     if (not hakem_ad or len(ev_11) < 11 or len(dep_11) < 11) and len(tr_gun) == 8:
         espn_hakem, espn_ev11, espn_dep11 = espn_hakem_ve_kadro_cek(tr_gun, ev_ad, dep_ad)
         if not hakem_ad and espn_hakem:
