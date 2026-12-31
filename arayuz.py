@@ -3,10 +3,12 @@ import pandas as pd
 from datetime import datetime, timedelta
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
+
 def kadin_maci_mi(metin):
     m = str(metin).lower()
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
     return any(k in m for k in yasakli)
+
 
 st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
 
@@ -65,15 +67,6 @@ st.markdown("""
         border: 2px solid #f59e0b;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
     }
-    .iy-ms-kart {
-        background: linear-gradient(135deg, #1e1b4b, #312e81);
-        color: #ffffff;
-        border-radius: 16px;
-        padding: 20px 24px;
-        margin-bottom: 18px;
-        border: 2px solid #818cf8;
-        box-shadow: 0 4px 18px rgba(49, 46, 129, 0.18);
-    }
     .tahmin-kutu {
         border-radius: 12px;
         padding: 16px 10px;
@@ -82,7 +75,8 @@ st.markdown("""
         font-weight: 800;
         font-size: 17px;
         margin-bottom: 6px;
-    }.tahmin-alt {
+    }
+    .tahmin-alt {
         text-align: center;
         color: #64748b;
         font-size: 12px;
@@ -110,17 +104,6 @@ st.markdown("""
         border-radius: 8px;
         margin: 2px;
         border: 1px solid #cbd5e1;
-    }
-    .iy-ms-hap {
-        display: inline-block;
-        background-color: rgba(255, 255, 255, 0.14);
-        color: #ffffff;
-        font-weight: 800;
-        font-size: 13px;
-        padding: 6px 12px;
-        border-radius: 8px;
-        margin: 3px;
-        border: 1px solid #a5b4fc;
     }
     .saat-rozet {
         background-color: #e0f2fe;
@@ -178,6 +161,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
     with col:
         yuzde_str = f"%{yuzde:.2f}" if ondalik == 2 else f"%{yuzde:.0f}"
@@ -187,6 +171,7 @@ def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
         </div>
         <div class="tahmin-alt">{alt_etiket}</div>
         """, unsafe_allow_html=True)
+
 
 def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet):
     ev_baskin = ev_yuzde >= dep_yuzde
@@ -214,7 +199,8 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
         </div>
         <div style="font-size:12px; color:#64748b; margin-top:6px;">{ev_ozet} | {dep_ozet} — {mesaj}</div>
     </div>
-    """, unsafe_allow_html=True)st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & 3+ Gol Özel Yapay Zeka Analiz Sistemi")
+    """, unsafe_allow_html=True)
+    st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & 3+ Gol Özel Yapay Zeka Analiz Sistemi")
 
 bugun_tr = (datetime.utcnow() + timedelta(hours=3)).date()
 col_ust1, col_ust2 = st.columns([1, 2])
@@ -250,7 +236,8 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     "🎫 Günlük 4 Lü Kombine (24 Kupon)",
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
-])with sekme1:
+])
+with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
     else:
@@ -323,7 +310,8 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
                 </div>
             </div>
         </div>
-        """, unsafe_allow_html=True)st.markdown(f"""
+        """, unsafe_allow_html=True)
+        st.markdown(f"""
         <div class="banko-kart">
             <div>
                 <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 3 GOL VE ÜZERİ ÖZEL BANKO TERCİH • <span style="color:#fde68a;">{sonuc['banko_etiket']}</span></div>
@@ -388,7 +376,8 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
         renkli_kutu_ciz(r4c1, "0'DAN 0 (İY 0 / MS 0)", sonuc["iht_0_0"], "İlk Yarı & Maç Berabere", "linear-gradient(135deg, #0d9488, #115e59)", ondalik=2)
         renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
         renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
-        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
+        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
+        with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
             st.success(f"📊 **Son 6 Maç (18 Karşılaşma) 3+ Gol (2.5 ÜST) Gerçekleşme Oranı: %{sonuc['son6_ust_orani']:.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
             with s6_1:
@@ -431,7 +420,10 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
         st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
         st.markdown("</div>", unsafe_allow_html=True)
 
-        st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)with sekme2:
+        st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
+
+
+with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (Toplam 24 Hazır Kupon)")
     st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • **8 Adet İY 1.5 ÜST** + **8 Adet 10+ Toplam Korner** + **8 Adet Karışık (3+ Gol & İY 1.5 ÜST & 10+ Korner)** kombine kuponu.")
 
@@ -539,7 +531,8 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
         with alt_sekme2:
             kupon_listesi_bas(9, kuponlar_korner, "korner", "linear-gradient(135deg, #064e3b, #065f46)")
         with alt_sekme3:
-            kupon_listesi_bas(17, kuponlar_karisik, "karisik", "linear-gradient(135deg, #311042, #4c1d95)")with sekme3:
+            kupon_listesi_bas(17, kuponlar_karisik, "karisik", "linear-gradient(135deg, #311042, #4c1d95)")
+            with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
         st.rerun()
@@ -559,6 +552,7 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
             ev_h = c_sonuc["ev_hak"]
             gol_b = c_sonuc["gol_beklentisi"]
             canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
+
 
 with sekme4:
     st.subheader(f"🏁 SONUÇLANAN FUTBOL MAÇLARI ({secilen_tarih_yazili})")
@@ -590,9 +584,10 @@ with sekme4:
                     <div style="background:#0f172a; color:#fff; padding:8px 16px; border-radius:10px; font-size:20px; font-weight:900;">{ev_skor} - {dep_skor}</div>
                 </div>
             </div>
-            """, unsafe_allow_html=True)if "ai_mesajlar" not in st.session_state:
+            """, unsafe_allow_html=True)
+            if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **10+ korner / 3+ gol** ihtimallerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **10+ korner / 3+ gol** ihtimallerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -614,7 +609,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Korner kaç olur? / İY/MS skor ne olur?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Korner kaç olur? / 3+ gol ne olur?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -669,7 +664,8 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                     f"• **Hava & Hakem:** {a_s['hava_durum']} • {a_s['hakem_ad']}"
                 )
         else:
-            cevap = f"{dosya_notu}Listeden bir maç seçersen 10+ korner tahminlerini, İlk Yarı / Maç Sonu skorlarını ve 3+ gol analizini senin için hemen yorumlayabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen 10+ korner tahminlerini ve 3+ gol analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
+        
