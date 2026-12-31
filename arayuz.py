@@ -81,13 +81,24 @@ st.markdown("""
         font-weight: 600;
         margin-bottom: 14px;
     }
+    .skor-ana {
+        display: inline-block;
+        background: linear-gradient(135deg, #0f172a, #1e3a8a);
+        color: #fde047;
+        font-weight: 900;
+        font-size: 17px;
+        padding: 7px 16px;
+        border-radius: 10px;
+        margin: 4px 2px;
+        border: 2px solid #38bdf8;
+    }
     .skor-hap {
         display: inline-block;
         background-color: #f1f5f9;
         color: #0f172a;
         font-weight: 800;
-        font-size: 14px;
-        padding: 6px 12px;
+        font-size: 13px;
+        padding: 5px 10px;
         border-radius: 8px;
         margin: 2px;
         border: 1px solid #cbd5e1;
@@ -195,6 +206,7 @@ with col_ust2:
     arama_kelime = st.text_input("🔍 Nesine Bülteninde Lig veya Takım Ara (Örn: İngiltere, Portekiz, Türkiye):", "").strip().lower()
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
+secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
 
 with st.spinner("Nesine güncel futbol bülteni yükleniyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
@@ -249,6 +261,9 @@ with sekme1:
         ev_harf = "".join([k[0] for k in ev.split()[:2]]).upper() if ev else "EV"
         dep_harf = "".join([k[0] for k in dep.split()[:2]]).upper() if dep else "DP"
 
+        en_guclu_skor = sonuc.get("en_yuksek_skor", sonuc["top3_skor"][0])
+        skor_etiketleri = "".join([f"<span class='skor-hap'>{s}</span>" for s in sonuc["top3_skor"]])
+
         st.markdown(f"""
         <div class="ana-kart">
             <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:14px;">
@@ -260,14 +275,12 @@ with sekme1:
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{ev}</span><br>
                     <span style="font-size:12px; color:#64748b;">{sonuc['ev_form']} | xG: <b>{sonuc['ev_xg']:.2f}</b></span>
                 </div>
-                <div style="flex:1; min-width:200px; margin:12px 0;">
-                    <div class="saat-rozet">🕒 {mac_saat} (TSİ)</div><br>
-                    <div style="font-size:11px; color:#94a3b8; font-weight:700; margin:6px 0;">GENİŞ SKOR TAHMİNİ</div>
-                    <div>
-                        <span class="skor-hap">{sonuc['top3_skor'][0]}</span>
-                        <span class="skor-hap">{sonuc['top3_skor'][1]}</span>
-                        <span class="skor-hap">{sonuc['top3_skor'][2]}</span>
-                    </div>
+                <div style="flex:1.4; min-width:240px; margin:12px 0;">
+                    <div class="saat-rozet">📅 {secilen_tarih_yazili} • 🕒 {mac_saat} (TSİ)</div><br>
+                    <div style="font-size:11px; color:#0284c7; font-weight:900; margin-top:6px;">🎯 EN YÜKSEK OLASILIKLI KESİN SKOR</div>
+                    <div><span class="skor-ana">🏆 {en_guclu_skor}</span></div>
+                    <div style="font-size:11px; color:#94a3b8; font-weight:700; margin:6px 0 4px 0;">DİĞER YÜKSEK OLASILIKLI SKORLAR</div>
+                    <div>{skor_etiketleri}</div>
                 </div>
                 <div style="flex:1; min-width:140px;">
                     <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #dc2626, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900; border:3px solid #fecaca;">{dep_harf}</div>
@@ -475,7 +488,7 @@ with sekme2:
                 <div class="kombine-kart">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
                         <div>
-                            <span style="background:#38bdf8; color:#0f172a; padding:3px 10px; border-radius:8px; font-weight:900; font-size:12px;">MAÇ #{idx} • 🕒 {saat_m} (TSİ)</span>
+                            <span style="background:#38bdf8; color:#0f172a; padding:3px 10px; border-radius:8px; font-weight:900; font-size:12px;">MAÇ #{idx} • 📅 {secilen_tarih_yazili} • 🕒 {saat_m} (TSİ)</span>
                             <span style="color:#cbd5e1; font-size:12px; font-weight:700; margin-left:8px;">🏆 {lig_k}</span>
                             <div style="font-size:20px; font-weight:900; margin-top:6px;">⚽ {m_obj['name']}</div>
                             <div style="font-size:15px; color:#fbbf24; font-weight:900; margin-top:4px;">🔥 Kombine Tercihi: İLK YARI 1.5 ÜST</div>
@@ -510,7 +523,7 @@ with sekme3:
             canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
 
 with sekme4:
-    st.subheader("🏁 SONUÇLANAN FUTBOL MAÇLARI (Nesine Bülteni)")
+    st.subheader(f"🏁 SONUÇLANAN FUTBOL MAÇLARI ({secilen_tarih_yazili})")
     if not biten_maclar:
         st.info("Bu tarihte henüz sonuçlanmış futbol maçı bulunmuyor.")
     else:
@@ -525,14 +538,16 @@ with sekme4:
             if not (str(ev_skor).isdigit() and str(dep_skor).isdigit()):
                 continue
             b_lig = (bm.get("league") or {}).get("name", "Lig")
-            _, b_saat, _ = tr_tarih_saat_bul(bm)
+            b_gun_ham, b_saat, _ = tr_tarih_saat_bul(bm)
+            b_tarih_fmt = f"{b_gun_ham[6:8]}.{b_gun_ham[4:6]}.{b_gun_ham[:4]}" if len(str(b_gun_ham)) == 8 else secilen_tarih_yazili
 
             st.markdown(f"""
             <div class="sonuc-kart">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
-                        <span style="font-size:12px; color:#64748b; font-weight:700;">🕒 {b_saat} | 🏆 {b_lig} | <span style="color:#10b981;">✅ MS (TAMAMLANDI)</span></span>
-                        <div style="font-size:16px; font-weight:800; color:#0f172a; margin-top:4px;">🏠 {b_ev} vs ✈️ {b_dep}</div>
+                        <span style="font-size:13px; color:#0f172a; font-weight:800; background:#e0f2fe; padding:3px 10px; border-radius:8px;">📅 {b_tarih_fmt} &nbsp;|&nbsp; 🕒 Başlama Saati: {b_saat} (TSİ)</span>
+                        <span style="font-size:12px; color:#64748b; font-weight:700; margin-left:8px;">🏆 {b_lig} • <span style="color:#10b981;">✅ MS (TAMAMLANDI)</span></span>
+                        <div style="font-size:16px; font-weight:800; color:#0f172a; margin-top:6px;">🏠 {b_ev} vs ✈️ {b_dep}</div>
                     </div>
                     <div style="background:#0f172a; color:#fff; padding:8px 16px; border-radius:10px; font-size:20px; font-weight:900;">{ev_skor} - {dep_skor}</div>
                 </div>
@@ -541,7 +556,7 @@ with sekme4:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Nesine** güncel oranlarını, düşen/yükselen oran hareketlerini, hava durumunu veya kupon görsellerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Nesine** güncel oranlarını, yüksek olasılıklı skor tahminini, düşen/yükselen oran hareketlerini veya kupon görsellerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -563,7 +578,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Nesine oranları nasıl? / Düşen oran var mı?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Kaç kaç biter? / Nesine oranları nasıl?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -593,31 +608,28 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         if aktif:
             a_ev, a_dep, a_s = aktif
             toplam_xg = a_s["ev_xg"] + a_s["dep_xg"]
-            if any(k in s_low for k in ["oran", "nesine", "düşen", "yükselen"]):
+            en_skor = a_s.get("en_yuksek_skor", a_s["top3_skor"][0])
+            if any(k in s_low for k in ["skor", "kaç kaç", "sonuç"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** için en yüksek olasılıklı kesin skor tahminim: **🏆 {en_skor}** | Alternatifler: {', '.join(a_s['top3_skor'][1:4])}."
+            elif any(k in s_low for k in ["oran", "nesine", "düşen", "yükselen"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} - {a_dep}** Nesine Güncel Oranları:\n\n"
                     f"• **MS 1:** {a_s['o1']:.2f} | **Beraberlik:** {a_s['o0']:.2f} | **MS 2:** {a_s['o2']:.2f}"
                 )
             elif any(k in s_low for k in ["hava", "yağmur", "rüzgar", "sıcak", "zemin"]):
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** maçı için güncel saatlik meteoroloji raporu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
-            elif any(k in s_low for k in ["korner", "köşe"]):
-                cevap = (
-                    f"{dosya_notu}**{a_ev} - {a_dep}** korner analizim:\n\n"
-                    f"• **Maç Sonu:** Ev **{a_s['ev_korner_ort']}**, Dep **{a_s['dep_korner_ort']}** | Toplam **{a_s['toplam_korner_ort']} Korner**.\n"
-                    f"• **İlk Yarı:** Ev İY **{a_s['ev_iy_korner']}**, Dep İY **{a_s['dep_iy_korner']}** | İY Toplam **{a_s['toplam_iy_korner']} Korner**."
-                )
             elif any(k in s_low for k in ["yorum", "analiz", "ne olur", "değerlendir", "kupon"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} vs {a_dep}** geniş değerlendirmesi:\n\n"
+                    f"• **En Yüksek Olasılıklı Skor:** 🏆 **{en_skor}**\n"
                     f"• **Nesine Oranları:** MS1: **{a_s['o1']:.2f}** | MS0: **{a_s['o0']:.2f}** | MS2: **{a_s['o2']:.2f}**\n"
                     f"• **Hücum & Hava:** Toplam **{toplam_xg:.2f} xG** • {a_s['hava_durum']}\n"
-                    f"• **Önerim:** **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})** | İY 1.5 Üst: **%{a_s['iy_15_ust']:.1f}**."
+                    f"• **Önerim:** **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**."
                 )
             else:
-                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Nesine özeti: **MS1: {a_s['o1']:.2f} | MS0: {a_s['o0']:.2f} | MS2: {a_s['o2']:.2f}** • Banko: **{a_s['banko_ad']} (%{a_s['banko_oran']:.1f})**."
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** özeti: En Güçlü Skor **🏆 {en_skor}** | Nesine: **MS1: {a_s['o1']:.2f} | MS0: {a_s['o0']:.2f} | MS2: {a_s['o2']:.2f}**."
         else:
-            cevap = f"{dosya_notu}Listeden bir maç seçersen güncel Nesine oranlarını, düşen/yükselen oranları ve maç analizini senin için hemen yorumlayabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen en yüksek olasılıklı skor tahminini, Nesine oranlarını ve maç analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
-
