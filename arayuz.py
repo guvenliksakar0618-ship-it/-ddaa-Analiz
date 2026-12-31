@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
+import motor
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
 
@@ -11,6 +12,23 @@ def kadin_maci_mi(metin):
         "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"
     ]
     return any(k in m for k in yasakli)
+
+
+def _tum_onbellekleri_temizle():
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    for attr in ("_KADRO_TARIHCE", "_GOOGLE_RSS_CACHE", "_MK_DETAY_CACHE", "_ANALIZ_CACHE", "_WEB_CACHE"):
+        cache_obj = getattr(motor, attr, None)
+        if isinstance(cache_obj, dict):
+            cache_obj.clear()
+
+
+def _kadro_farki(onceki_liste, guncel_liste):
+    onceki_set = set(onceki_liste or [])
+    guncel_set = set(guncel_liste or [])
+    giren = [x for x in (guncel_liste or []) if x not in onceki_set]
+    cikan = [x for x in (onceki_liste or []) if x not in guncel_set]
+    return giren, cikan
 
 
 st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
@@ -204,7 +222,7 @@ with col_ust2:
 with col_ust3:
     st.write("")
     if st.button("🔄 Kadro / Hakem Yenile", use_container_width=True):
-        st.cache_data.clear()
+        _tum_onbellekleri_temizle()
         st.rerun()
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
@@ -267,23 +285,23 @@ with sekme1:
         st.markdown(f"""
         <div class="ana-kart">
             <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:14px;">
-                🏆 {lig_baslik} • {sonuc['kaynak']}
+                🏆 {lig_baslik} • {sonuc.get('kaynak', '')}
             </div>
             <div style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; text-align:center;">
                 <div style="flex:1; min-width:140px;">
                     <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #0284c7, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900;">{ev_harf}</div>
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{ev}</span><br>
-                    <span style="font-size:12px; color:#64748b;">xG: <b>{sonuc['ev_xg']:.2f}</b></span>
+                    <span style="font-size:12px; color:#64748b;">xG: <b>{sonuc.get('ev_xg', 0):.2f}</b></span>
                 </div>
                 <div style="flex:1.4; min-width:240px; margin:12px 0;">
                     <div class="saat-rozet">📅 {secilen_tarih_yazili} • 🕒 {mac_saat} (TSİ)</div><br>
                     <div style="font-size:11px; color:#0284c7; font-weight:900; margin-top:6px;">SKOR TAHMİNİ</div>
-                    <div><span class="skor-ana">🏆 {sonuc['en_yuksek_3arti_skor']}</span></div>
+                    <div><span class="skor-ana">🏆 {sonuc.get('en_yuksek_3arti_skor', '-')}</span></div>
                 </div>
                 <div style="flex:1; min-width:140px;">
                     <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #dc2626, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900;">{dep_harf}</div>
                     <span style="font-size:20px; font-weight:800; color:#0f172a;">{dep}</span><br>
-                    <span style="font-size:12px; color:#64748b;">xG: <b>{sonuc['dep_xg']:.2f}</b></span>
+                    <span style="font-size:12px; color:#64748b;">xG: <b>{sonuc.get('dep_xg', 0):.2f}</b></span>
                 </div>
             </div>
         </div>
@@ -292,13 +310,13 @@ with sekme1:
         st.markdown(f"""
         <div class="banko-kart">
             <div>
-                <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 3 GOL VE ÜZERİ ÖZEL BANKO TERCİH • {sonuc['banko_etiket']}</div>
-                <div style="font-size:24px; font-weight:900; margin:4px 0;">{sonuc['banko_ad']}</div>
-                <div style="font-size:13px; color:#d1fae5;">{sonuc['banko_neden']}</div>
+                <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 3 GOL VE ÜZERİ ÖZEL BANKO TERCİH • {sonuc.get('banko_etiket', '')}</div>
+                <div style="font-size:24px; font-weight:900; margin:4px 0;">{sonuc.get('banko_ad', '-')}</div>
+                <div style="font-size:13px; color:#d1fae5;">{sonuc.get('banko_neden', '')}</div>
             </div>
             <div style="background:rgba(255,255,255,0.15); padding:10px 20px; border-radius:12px; text-align:center;">
                 <div style="font-size:11px; color:#a7f3d0; font-weight:700;">3+ GOL GÜVEN ORANI</div>
-                <div style="font-size:26px; font-weight:900;">%{sonuc['banko_oran']:.1f}</div>
+                <div style="font-size:26px; font-weight:900;">%{sonuc.get('banko_oran', 0):.1f}</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -307,11 +325,11 @@ with sekme1:
 <div class="oran-kart">
 <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:10px;">🟡 NESİNE GÜNCEL ORANLARI</div>
 <div style="font-size:15px; color:#1e293b; line-height:1.8;">
-• <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
-• <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
-• <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
+• <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc.get('o1', 0):.2f}</span><br>
+• <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc.get('o0', 0):.2f}</span><br>
+• <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc.get('o2', 0):.2f}</span>
 </div>
-<div style="font-size:11px; color:#64748b; margin-top:6px;">Kaynak: {sonuc['oran_kaynak']}</div>
+<div style="font-size:11px; color:#64748b; margin-top:6px;">Kaynak: {sonuc.get('oran_kaynak', '')}</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -321,65 +339,100 @@ with sekme1:
             c_d, c_y = st.columns(2)
             with c_d:
                 st.markdown("**📉 Düşen Oranlar**")
-                for x in sonuc["dusen_yazilar"]:
-                    st.markdown(x.replace("**", ""))
+                for x in (sonuc.get("dusen_yazilar") or []):
+                    st.markdown(str(x).replace("**", ""))
             with c_y:
                 st.markdown("**📈 Yükselen Oranlar**")
-                for x in sonuc["yukselen_yazilar"]:
-                    st.markdown(x.replace("**", ""))
-            if sonuc["sabit_yazilar"]:
+                for x in (sonuc.get("yukselen_yazilar") or []):
+                    st.markdown(str(x).replace("**", ""))
+            if sonuc.get("sabit_yazilar"):
                 st.caption(" • ".join(sonuc["sabit_yazilar"]))
 
         g3c1, g3c2, g3c3, g3c4 = st.columns(4)
-        renkli_kutu_ciz(g3c1, "MS 2.5 ÜST", sonuc["ust25"], "En Az 3 Gol", "linear-gradient(135deg, #16a34a, #065f46)")
-        renkli_kutu_ciz(g3c2, "MS 3.5 ÜST", sonuc["ust35"], "En Az 4 Gol", "linear-gradient(135deg, #2563eb, #1e40af)")
-        renkli_kutu_ciz(g3c3, "MS 4.5 ÜST", sonuc["ust45"], "En Az 5 Gol", "linear-gradient(135deg, #7c3aed, #4c1d95)")
-        renkli_kutu_ciz(g3c4, "+6 GOL", sonuc["gol_6_arti"], "6+ Gol", "linear-gradient(135deg, #e11d48, #881337)")
+        renkli_kutu_ciz(g3c1, "MS 2.5 ÜST", sonuc.get("ust25", 0), "En Az 3 Gol", "linear-gradient(135deg, #16a34a, #065f46)")
+        renkli_kutu_ciz(g3c2, "MS 3.5 ÜST", sonuc.get("ust35", 0), "En Az 4 Gol", "linear-gradient(135deg, #2563eb, #1e40af)")
+        renkli_kutu_ciz(g3c3, "MS 4.5 ÜST", sonuc.get("ust45", 0), "En Az 5 Gol", "linear-gradient(135deg, #7c3aed, #4c1d95)")
+        renkli_kutu_ciz(g3c4, "+6 GOL", sonuc.get("gol_6_arti", 0), "6+ Gol", "linear-gradient(135deg, #e11d48, #881337)")
 
         with st.expander("📋 Son 6 Maç Analizi (Tarih & Saatli H2H ve Form Geçmişi)", expanded=True):
-            st.success(f"📊 **3+ Gol (2.5 ÜST) Oranı: %{sonuc['son6_ust_orani']:.1f}**")
+            st.success(f"📊 **3+ Gol (2.5 ÜST) Oranı: %{sonuc.get('son6_ust_orani', 0):.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
             with s6_1:
                 st.markdown("**🤝 H2H Geçmişi**")
-                for m_yazi in sonuc["h2h_son6"]:
+                for m_yazi in (sonuc.get("h2h_son6") or []):
                     st.write(f"• {m_yazi}")
             with s6_2:
                 st.markdown(f"**🏠 {ev} Son 6 Maç**")
-                for m_yazi in sonuc["ev_son6"]:
+                for m_yazi in (sonuc.get("ev_son6") or []):
                     st.write(f"• {m_yazi}")
             with s6_3:
                 st.markdown(f"**✈️ {dep} Son 6 Maç**")
-                for m_yazi in sonuc["dep_son6"]:
+                for m_yazi in (sonuc.get("dep_son6") or []):
                     st.write(f"• {m_yazi}")
 
-        with st.expander("👕 İlk 11 Kadrosu, Sakat/Cezalı Eksikler & 🧑‍⚖️ Hakem Raporu", expanded=True):
-            st.info(f"🧑‍⚖️ **Orta Hakem:** {sonuc['hakem_ad']}\n\n{sonuc['hakem_analiz']}")
-            st.caption(f"📌 Durum: {sonuc['kadro_durum']} • Son Kontrol: {sonuc['kadro_guncelleme']}")
+        with st.expander("👕 İlk 11 Kadrosu, Önceki Kadro, Sakat/Cezalı Eksikler & 🧑‍⚖️ Hakem Raporu", expanded=True):
+            st.info(f"🧑‍⚖️ **Orta Hakem:** {sonuc.get('hakem_ad', '-')}\n\n{sonuc.get('hakem_analiz', '')}")
+            st.caption(f"📌 Durum: {sonuc.get('kadro_durum', '-')} • Son Kontrol: {sonuc.get('kadro_guncelleme', '-')}")
 
             e1, e2 = st.columns(2)
             with e1:
-                st.warning(f"**🚑 {ev} Sakat / Cezalı Notları**\n\n" + "\n".join([f"• {x}" for x in sonuc["ev_eksik"]]))
+                ev_eks = sonuc.get("ev_eksik") or ["Resmi sakat/cezalı bilgisi bekleniyor."]
+                st.warning(f"**🚑 {ev} Sakat / Cezalı / Eksik Oyuncular**\n\n" + "\n".join([f"• {x}" for x in ev_eks]))
             with e2:
-                st.warning(f"**🚑 {dep} Sakat / Cezalı Notları**\n\n" + "\n".join([f"• {x}" for x in sonuc["dep_eksik"]]))
+                dep_eks = sonuc.get("dep_eksik") or ["Resmi sakat/cezalı bilgisi bekleniyor."]
+                st.warning(f"**🚑 {dep} Sakat / Cezalı / Eksik Oyuncular**\n\n" + "\n".join([f"• {x}" for x in dep_eks]))
+
+            ev_11 = list(sonuc.get("ev_11") or [])
+            dep_11 = list(sonuc.get("dep_11") or [])
+            ev_onceki = list(sonuc.get("ev_onceki_11") or ev_11)
+            dep_onceki = list(sonuc.get("dep_onceki_11") or dep_11)
+
+            ev_giren, ev_cikan = _kadro_farki(ev_onceki, ev_11)
+            dep_giren, dep_cikan = _kadro_farki(dep_onceki, dep_11)
 
             k1, k2 = st.columns(2)
             with k1:
-                st.markdown(f"**🏠 {ev} İlk 11**")
-                for oyuncu in sonuc["ev_11"]:
-                    st.write(f"• {oyuncu}")
+                st.markdown(f"**🏠 {ev} Güncel İlk 11**")
+                for oyuncu in ev_11:
+                    etiket = " 🆕" if oyuncu in ev_giren else ""
+                    st.write(f"• {oyuncu}{etiket}")
+                with st.expander("⏮️ Maçtan Bir Önceki Kadro & Değişiklikler", expanded=False):
+                    if ev_giren or ev_cikan:
+                        if ev_giren:
+                            st.success("Girenler: " + ", ".join(ev_giren))
+                        if ev_cikan:
+                            st.warning("Çıkanlar: " + ", ".join(ev_cikan))
+                    else:
+                        st.caption("Son kontrolden bu yana kadro farkı yok.")
+                    for oyuncu in ev_onceki:
+                        st.write(f"• {oyuncu}")
             with k2:
-                st.markdown(f"**✈️ {dep} İlk 11**")
-                for oyuncu in sonuc["dep_11"]:
-                    st.write(f"• {oyuncu}")
+                st.markdown(f"**✈️ {dep} Güncel İlk 11**")
+                for oyuncu in dep_11:
+                    etiket = " 🆕" if oyuncu in dep_giren else ""
+                    st.write(f"• {oyuncu}{etiket}")
+                with st.expander("⏮️ Maçtan Bir Önceki Kadro & Değişiklikler", expanded=False):
+                    if dep_giren or dep_cikan:
+                        if dep_giren:
+                            st.success("Girenler: " + ", ".join(dep_giren))
+                        if dep_cikan:
+                            st.warning("Çıkanlar: " + ", ".join(dep_cikan))
+                    else:
+                        st.caption("Son kontrolden bu yana kadro farkı yok.")
+                    for oyuncu in dep_onceki:
+                        st.write(f"• {oyuncu}")
 
         with st.expander("🚩 Korner İstatistikleri"):
             kc1, kc2, kc3 = st.columns(3)
-            kc1.metric(f"🏠 {ev}", f"{sonuc['ev_korner_ort']}")
-            kc2.metric(f"✈️ {dep}", f"{sonuc['dep_korner_ort']}")
-            kc3.metric("🚩 Toplam", f"{sonuc['toplam_korner_ort']}")
+            kc1.metric(f"🏠 {ev}", f"{sonuc.get('ev_korner_ort', 0)}")
+            kc2.metric(f"✈️ {dep}", f"{sonuc.get('dep_korner_ort', 0)}")
+            kc3.metric("🚩 Toplam", f"{sonuc.get('toplam_korner_ort', 0)}")
 
         st.markdown("<div class='ana-kart'><b>FutXG AI Gol Dakikası Yoğunluğu (%)</b>", unsafe_allow_html=True)
-        grafik_df = pd.DataFrame({ev: sonuc["ev_dk_yogunluk"], dep: sonuc["dep_dk_yogunluk"]}, index=sonuc["dakika_araliklari"])
+        grafik_df = pd.DataFrame(
+            {ev: sonuc.get("ev_dk_yogunluk", []), dep: sonuc.get("dep_dk_yogunluk", [])},
+            index=sonuc.get("dakika_araliklari", [])
+        )
         st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
         st.markdown("</div>", unsafe_allow_html=True)
 
@@ -419,29 +472,3 @@ with sekme4:
             <b>{secilen_tarih_yazili} {b_saat} TSİ</b> — 🏠 {b_ev} <b>{b_comps[0].get('score', '0')} - {b_comps[1].get('score', '0')}</b> ✈️ {b_dep}
         </div>
         """, unsafe_allow_html=True)
-def kadro_hakem_eksik_bolumu_ciz(sonuc, ev_ad, dep_ad):
-    if not isinstance(sonuc, dict):
-        return
-    st.markdown("### 🧑‍⚖️ Hakem, Kadro & Eksikler")
-    st.caption(f"{sonuc.get('kadro_durum', '-')} | {sonuc.get('kadro_guncelleme', '-')}")
-    st.write(f"**Hakem:** {sonuc.get('hakem_ad', '-')}")
-
-    c1, c2 = st.columns(2)
-    for col, takim, g_k, o_k, e_k in [
-        (c1, ev_ad, "ev_11", "ev_onceki_11", "ev_eksik"),
-        (c2, dep_ad, "dep_11", "dep_onceki_11", "dep_eksik"),
-    ]:
-        with col:
-            guncel = list(sonuc.get(g_k) or [])
-            onceki = list(sonuc.get(o_k) or [])
-            eksik = list(sonuc.get(e_k) or [])
-            st.markdown(f"**{takim} — İlk 11**")
-            for i, p in enumerate(guncel[:11], 1):
-                st.write(f"{i}. {p}")
-            with st.expander("Önceki İlk 11"):
-                for i, p in enumerate(onceki[:11], 1):
-                    st.write(f"{i}. {p}")
-            with st.expander("Sakat / Cezalı"):
-                for x in eksik:
-                    st.write(f"• {x}")
-                    
