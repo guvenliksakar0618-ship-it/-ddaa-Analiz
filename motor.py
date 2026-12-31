@@ -805,3 +805,37 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "canli_ozet_ev": f"{ev_ad} Baskı: %{ev_hak:.0f}",
         "canli_ozet_dep": f"{dep_ad} Baskı: %{100 - ev_hak:.0f}",
     }
+def _kadro_eksik_hakem_paketle(
+    mac_key, ev_ad, dep_ad, hakem_ad, ev_11, dep_11, ev_eksik, dep_eksik, kadro_durum, simdi_str
+):
+    ev_11_t = [str(x).strip() for x in (ev_11 or []) if str(x).strip()][:11]
+    dep_11_t = [str(x).strip() for x in (dep_11 or []) if str(x).strip()][:11]
+    if len(ev_11_t) < 11:
+        ev_11_t = [f"#{i} {ev_ad} İlk 11 (Bekleniyor)" for i in range(1, 12)]
+        kadro_durum = "⏳ İlk 11 Bekleniyor"
+    if len(dep_11_t) < 11:
+        dep_11_t = [f"#{i} {dep_ad} İlk 11 (Bekleniyor)" for i in range(1, 12)]
+
+    ev_eks_t = [str(x).strip() for x in (ev_eksik or []) if str(x).strip()][:6] or ["Eksik bilgisi yok."]
+    dep_eks_t = [str(x).strip() for x in (dep_eksik or []) if str(x).strip()][:6] or ["Eksik bilgisi yok."]
+
+    onceki = _KADRO_TARIHCE.get(mac_key)
+    if onceki is None:
+        ev_onceki, dep_onceki = list(ev_11_t), list(dep_11_t)
+        _KADRO_TARIHCE[mac_key] = {"onceki_ev": list(ev_11_t), "onceki_dep": list(dep_11_t), "son_guncelleme": simdi_str}
+    else:
+        ev_onceki = list(onceki.get("onceki_ev") or ev_11_t)
+        dep_onceki = list(onceki.get("onceki_dep") or dep_11_t)
+        if ev_11_t != ev_onceki or dep_11_t != dep_onceki:
+            kadro_durum = f"🔄 Güncellendi • {kadro_durum}"
+            _KADRO_TARIHCE[mac_key] = {"onceki_ev": list(ev_11_t), "onceki_dep": list(dep_11_t), "son_guncelleme": simdi_str}
+
+    hakem_t = tam_hakem_ismi_coz(hakem_ad) or "Resmi Hakem Bekleniyor"
+    return {
+        "hakem_ad": hakem_t,
+        "hakem_analiz": f"🧑‍⚖️ **{hakem_t}** — Maç yönetimi ve tempo notu.",
+        "ev_11": ev_11_t, "dep_11": dep_11_t,
+        "ev_onceki_11": ev_onceki, "dep_onceki_11": dep_onceki,
+        "ev_eksik": ev_eks_t, "dep_eksik": dep_eks_t,
+        "kadro_durum": kadro_durum, "kadro_guncelleme": simdi_str,
+    }
