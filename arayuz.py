@@ -531,29 +531,10 @@ with sekme2:
             satirlar_html = ""
             for m_idx, (iy_p, s_saat, m_obj, an_o) in enumerate(kupon_maclari, 1):
                 l_isim = (m_obj.get("league") or {}).get("name", "Lig")
-                satirlar_html += f"""
-                <div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-                    <div>
-                        <span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_idx}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {s_saat} (TSİ)</span>
-                        <span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br>
-                        <span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj['name']}</span>
-                    </div>
-                    <div style="text-align:right;">
-                        <span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">İY 1.5 ÜST</span>
-                        <span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{iy_p:.1f}</span>
-                    </div>
-                </div>
-                """
+                satirlar_html += f'<div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;"><div><span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_idx}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {s_saat} (TSİ)</span> <span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br><span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj["name"]}</span></div><div style="text-align:right;"><span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">İY 1.5 ÜST</span> <span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{iy_p:.1f}</span></div></div>'
 
-            st.markdown(f"""
-            <div class="kombine-kart">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
-                    <div style="font-size:19px; font-weight:900; color:#fde047;">🎫 KUPON #{k_no} — GÜNLÜK 4'LÜ İY 1.5 ÜST KOMBİNE</div>
-                    <div style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">Ortalama İY 1.5 ÜST Güveni: %{ort_iy15:.1f}</div>
-                </div>
-                {satirlar_html}
-            </div>
-            """, unsafe_allow_html=True)
+            kart_html = f'<div class="kombine-kart"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap;"><div style="font-size:19px; font-weight:900; color:#fde047;">🎫 KUPON #{k_no} — GÜNLÜK 4\'LÜ İY 1.5 ÜST KOMBİNE</div><div style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">Ortalama İY 1.5 ÜST Güveni: %{ort_iy15:.1f}</div></div>{satirlar_html}</div>'
+            st.markdown(kart_html, unsafe_allow_html=True)
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
