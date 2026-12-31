@@ -403,22 +403,22 @@ with sekme1:
 
         st.markdown("#### 🔥 En Az 3 Gol ve Üzeri (Bol Gollü Maç) Olasılık Paneli")
         g3c1, g3c2, g3c3, g3c4 = st.columns(4)
-        renkli_kutu_ciz(g3c1, "MS 2.5 ÜST", sonuc["ust25"], "En Az 3 Gol (Öncelikli)", "linear-gradient(135deg, #16a34a, #065f46)")
-        renkli_kutu_ciz(g3c2, "MS 3.5 ÜST", sonuc["ust35"], "En Az 4 Gol", "linear-gradient(135deg, #2563eb, #1e40af)")
-        renkli_kutu_ciz(g3c3, "MS 4.5 ÜST", sonuc["ust45"], "En Az 5 Gol", "linear-gradient(135deg, #7c3aed, #4c1d95)")
-        renkli_kutu_ciz(g3c4, "+6 GOL", sonuc["gol_6_arti"], "6 ve Üzeri Gol", "linear-gradient(135deg, #e11d48, #881337)")
+        renkli_kutu_ciz(g3c1, "MS 2.5 ÜST", sonuc.get("ust25", 0), "En Az 3 Gol (Öncelikli)", "linear-gradient(135deg, #16a34a, #065f46)")
+        renkli_kutu_ciz(g3c2, "MS 3.5 ÜST", sonuc.get("ust35", 0), "En Az 4 Gol", "linear-gradient(135deg, #2563eb, #1e40af)")
+        renkli_kutu_ciz(g3c3, "MS 4.5 ÜST", sonuc.get("ust45", 0), "En Az 5 Gol", "linear-gradient(135deg, #7c3aed, #4c1d95)")
+        renkli_kutu_ciz(g3c4, "+6 GOL", sonuc.get("gol_6_arti", 0), "6 ve Üzeri Gol", "linear-gradient(135deg, #e11d48, #881337)")
 
         g3c5, g3c6, g3c7, g3c8 = st.columns(4)
-        renkli_kutu_ciz(g3c5, "İY 2.5 ÜST", sonuc["iy_25_ust"], "İlk Yarı En Az 3 Gol", "linear-gradient(135deg, #dc2626, #991b1b)")
-        renkli_kutu_ciz(g3c6, "EV 2.5 ÜST", sonuc["ev_25_ust"], f"{ev} En Az 3 Gol", "linear-gradient(135deg, #0284c7, #0c4a6e)")
-        renkli_kutu_ciz(g3c7, "DEP 2.5 ÜST", sonuc["dep_25_ust"], f"{dep} En Az 3 Gol", "linear-gradient(135deg, #ea580c, #9a3412)")
-        renkli_kutu_ciz(g3c8, "KG VAR", sonuc["kg"], "Karşılıklı Gol", "linear-gradient(135deg, #ec4899, #db2777)")
+        renkli_kutu_ciz(g3c5, "İY 2.5 ÜST", sonuc.get("iy_25_ust", 0), "İlk Yarı En Az 3 Gol", "linear-gradient(135deg, #dc2626, #991b1b)")
+        renkli_kutu_ciz(g3c6, "EV 2.5 ÜST", sonuc.get("ev_25_ust", 0), f"{ev} En Az 3 Gol", "linear-gradient(135deg, #0284c7, #0c4a6e)")
+        renkli_kutu_ciz(g3c7, "DEP 2.5 ÜST", sonuc.get("dep_25_ust", 0), f"{dep} En Az 3 Gol", "linear-gradient(135deg, #ea580c, #9a3412)")
+        renkli_kutu_ciz(g3c8, "KG VAR", sonuc.get("kg", 0), "Karşılıklı Gol", "linear-gradient(135deg, #ec4899, #db2777)")
 
         r4c1, r4c2, r4c3, r4c4 = st.columns(4)
-        renkli_kutu_ciz(r4c1, "0'DAN 0 (İY 0 / MS 0)", sonuc["iht_0_0"], "İlk Yarı & Maç Berabere", "linear-gradient(135deg, #0d9488, #115e59)", ondalik=2)
-        renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
-        renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
-        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
+        renkli_kutu_ciz(r4c1, "0'DAN 0 (İY 0 / MS 0)", sonuc.get("iht_0_0", 0), "İlk Yarı & Maç Berabere", "linear-gradient(135deg, #0d9488, #115e59)", ondalik=2)
+        renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc.get("iht_1_2", 0), "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
+        renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc.get("iht_2_1", 0), "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
+        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc.get("iht_0_1", 0), "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
 
 
         with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
