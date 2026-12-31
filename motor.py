@@ -46,6 +46,7 @@ def bayrak_ekle(ulke, lig):
         if anahtar in u_low:
             return f"{bayrak} {ulke} - {lig}"
     return f"🌐 {ulke} - {lig}"
+
 def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
     l_low = lig_ismi.lower()
     lat, lon = 41.01, 28.97
@@ -107,6 +108,7 @@ def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
+
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -215,6 +217,7 @@ def nesine_bulten_cek(tarih_str):
     except Exception:
         pass
     return mac_listesi
+
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = nesine_bulten_cek(tarih_str)
     eklenen_isimler = {x["name"].lower() for x in maclar}
@@ -309,6 +312,7 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
+
 def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
     mid = str(mac_obj.get("id", ""))
     if mid.startswith("mk_"):
@@ -444,6 +448,7 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
         "dusen_yazilar": dusenler, "yukselen_yazilar": yukselenler, "sabit_yazilar": sabitler,
         "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları"
     }
+
 def tam_hakem_ismi_coz(ham_isim):
     temiz = str(ham_isim or "").strip()
     if not temiz:
@@ -592,6 +597,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         "dep_son6": dep_son6,
         "son6_ust_orani": son6_ust_orani
     }
+
 def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -654,6 +660,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ev_form = f"Nesine MS1: {o1:.2f} | Son 6 Maç 3+ Gol: %{detay['son6_ust_orani']:.0f}"
     dep_form = f"Nesine MS2: {o2:.2f} | Kazanma Gücü: %{(p2/top_p)*100:.0f}"
     kaynak = f"✅ İlk 11 + Hakem + Hava + Son 6 Maç (H2H & Form) %100 Sentezi ({lig_ismi})"
+
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -765,6 +772,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iht_1_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 > d1 and (e1 + e2) == (d1 + d2)) * 100
     iht_0_2 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) < (d1 + d2)) * 100
     iht_2_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 < d1 and (e1 + e2) == (d1 + d2)) * 100
+
     ev_korner_ort = round(max(2.5, min(9.5, 3.2 + ev_xg * 1.65)), 1)
     dep_korner_ort = round(max(2.0, min(8.5, 2.7 + dep_xg * 1.55)), 1)
     toplam_korner_ort = round(ev_korner_ort + dep_korner_ort, 1)
@@ -899,3 +907,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
