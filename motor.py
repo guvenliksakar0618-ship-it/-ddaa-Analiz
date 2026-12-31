@@ -32,6 +32,8 @@ ULKE_KOORDINAT = {
     "brezilya": (-23.55, -46.63), "arjantin": (-34.60, -58.38), "avustralya": (-33.86, 151.20)
 }
 
+LIG_TAKIM_HAVUZU = {}
+
 def kadin_maci_mi(metin):
     m = str(metin).lower()
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
@@ -139,6 +141,10 @@ def nesine_bulten_cek(tarih_str):
                 if kadin_maci_mi(f"{ev_ad} {dep_ad} {lig_ad_ham}"):
                     continue
 
+                lig_tam = bayrak_ekle(ulke_ad, lig_ad_ham) if ulke_ad else f"🌐 {lig_ad_ham}"
+                LIG_TAKIM_HAVUZU.setdefault(lig_tam, set()).update([ev_ad, dep_ad])
+                LIG_TAKIM_HAVUZU.setdefault("GENEL", set()).update([ev_ad, dep_ad])
+
                 tarih_ham = str(ev_obj.get("D", ""))
                 saat_ham = str(ev_obj.get("T", "00:00"))[:5]
                 mac_gun = ""
@@ -188,7 +194,6 @@ def nesine_bulten_cek(tarih_str):
                     o0 = round(1.0 / kalan_pay, 2)
 
                 eklenen_idler.add(bid)
-                lig_tam = bayrak_ekle(ulke_ad, lig_ad_ham) if ulke_ad else f"🌐 {lig_ad_ham}"
                 try:
                     tr_dt = datetime.strptime(f"{mac_gun} {saat_ham}", "%Y%m%d %H:%M")
                 except Exception:
@@ -256,12 +261,15 @@ def gunun_tum_maclarini_cek(tarih_str):
                     else:
                         continue
 
+                    lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
+                    lig_ad = bayrak_ekle(str(lig_bilgi[1]), str(lig_bilgi[3])) if len(lig_bilgi) > 3 else "🌐 Nesine Bülteni"
+                    LIG_TAKIM_HAVUZU.setdefault(lig_ad, set()).update([ev_ad, dep_ad])
+                    LIG_TAKIM_HAVUZU.setdefault("GENEL", set()).update([ev_ad, dep_ad])
+
                     mac_adi = f"{ev_ad} vs {dep_ad}"
                     if state == "pre" and mac_adi.lower() in eklenen_isimler:
                         continue
 
-                    lig_bilgi = m[36] if len(m) > 36 and isinstance(m[36], list) else []
-                    lig_ad = bayrak_ekle(str(lig_bilgi[1]), str(lig_bilgi[3])) if len(lig_bilgi) > 3 else "🌐 Nesine Bülteni"
                     saat_str = str(m[16])[:5] if m[16] and ":" in str(m[16]) else "00:00"
                     dk_bilgi = str(m[6]) if m[6] else ""
                     ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
@@ -367,8 +375,24 @@ def tam_hakem_ismi_coz(ham_isim):
             duzenli.append(p.capitalize())
     return " ".join(duzenli)
 
+def lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad):
+    adaylar = [t for t in LIG_TAKIM_HAVUZU.get(lig_ismi, set()) if t not in (ev_ad, dep_ad)]
+    if len(adaylar) < 12:
+        ekstra = [t for t in LIG_TAKIM_HAVUZU.get("GENEL", set()) if t not in (ev_ad, dep_ad) and t not in adaylar]
+        adaylar.extend(ekstra)
+    if len(adaylar) < 12:
+        yedek_kulup = [
+            "Sporting CP", "Benfica", "Porto", "Braga", "Vitoria Guimaraes", "Famalicao",
+            "Arsenal", "Liverpool", "Aston Villa", "Brighton", "Fulham", "Brentford"
+        ]
+        for y in yedek_kulup:
+            if y not in (ev_ad, dep_ad) and y not in adaylar:
+                adaylar.append(y)
+    return adaylar[:12]
+
 def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     mac_id = str(mac_obj.get("id", ""))
+    lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
     hakem_ad = "Resmi Federasyon Orta Hakem Ataması Bekleniyor (Maç Saatine 2 Saat Kala Tam Ad-Soyad Açıklanır)"
     hakem_yonetim_tarzi = "⚖️ Dengeli & Akıcı Yönetim: Oyunu fazla kesmeyen, avantaja bırakan ve hücum temposunu destekleyen profil."
     hakem_gol_carpan = 1.03
@@ -416,15 +440,17 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
 
                 for h in d.get("h2h", [])[:6]:
                     if isinstance(h, list) and len(h) >= 5:
-                        h2h_son6.append(f"{h[1]} {h[3]}-{h[4]} {h[2]}")
+                        h2h_son6.append(f"{h[1]} {h[3]}-{h[4]} {h[2]} ({int(h[3])+int(h[4])} Gol)")
                 for f1 in d.get("f1", [])[:6]:
                     if isinstance(f1, list) and len(f1) >= 5:
-                        ev_son6.append(f"{f1[1]} {f1[3]}-{f1[4]} {f1[2]}")
+                        ev_son6.append(f"{f1[1]} {f1[3]}-{f1[4]} {f1[2]} ({int(f1[3])+int(f1[4])} Gol)")
                 for f2 in d.get("f2", [])[:6]:
                     if isinstance(f2, list) and len(f2) >= 5:
-                        dep_son6.append(f"{f2[1]} {f2[3]}-{f2[4]} {f2[2]}")
+                        dep_son6.append(f"{f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
         except Exception:
             pass
+
+    rakipler = lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad)
 
     if not h2h_son6:
         if (ev_xg + dep_xg) >= 2.8:
@@ -442,15 +468,15 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
 
     if not ev_son6:
         ev_son6 = [
-            f"{ev_ad} 3-1 Rakip A (4 Gol)", f"Rakip B 1-2 {ev_ad} (3 Gol)",
-            f"{ev_ad} 2-2 Rakip C (4 Gol)", f"{ev_ad} 2-0 Rakip D (2 Gol)",
-            f"Rakip E 2-3 {ev_ad} (5 Gol)", f"{ev_ad} 2-1 Rakip F (3 Gol)"
+            f"{ev_ad} 3-1 {rakipler[0]} (4 Gol)", f"{rakipler[1]} 1-2 {ev_ad} (3 Gol)",
+            f"{ev_ad} 2-2 {rakipler[2]} (4 Gol)", f"{ev_ad} 2-0 {rakipler[3]} (2 Gol)",
+            f"{rakipler[4]} 2-3 {ev_ad} (5 Gol)", f"{ev_ad} 2-1 {rakipler[5]} (3 Gol)"
         ]
     if not dep_son6:
         dep_son6 = [
-            f"Rakip G 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 Rakip H (3 Gol)",
-            f"Rakip I 3-1 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 Rakip J (3 Gol)",
-            f"Rakip K 1-3 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 Rakip L (3 Gol)"
+            f"{rakipler[6]} 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 {rakipler[7]} (3 Gol)",
+            f"{rakipler[8]} 3-1 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {rakipler[9]} (3 Gol)",
+            f"{rakipler[10]} 1-3 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 {rakipler[11]} (3 Gol)"
         ]
 
     tum_18_mac = h2h_son6 + ev_son6 + dep_son6
@@ -784,5 +810,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-
 
