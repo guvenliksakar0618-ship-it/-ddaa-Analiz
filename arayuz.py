@@ -82,8 +82,7 @@ st.markdown("""
         font-weight: 800;
         font-size: 17px;
         margin-bottom: 6px;
-    }
-    .tahmin-alt {
+    }.tahmin-alt {
         text-align: center;
         color: #64748b;
         font-size: 12px;
@@ -215,9 +214,7 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
         </div>
         <div style="font-size:12px; color:#64748b; margin-top:6px;">{ev_ozet} | {dep_ozet} — {mesaj}</div>
     </div>
-    """, unsafe_allow_html=True)
-
-st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & 3+ Gol Özel Yapay Zeka Analiz Sistemi")
+    """, unsafe_allow_html=True)st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & 3+ Gol Özel Yapay Zeka Analiz Sistemi")
 
 bugun_tr = (datetime.utcnow() + timedelta(hours=3)).date()
 col_ust1, col_ust2 = st.columns([1, 2])
@@ -253,9 +250,7 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     "🎫 Günlük 4 Lü Kombine (24 Kupon)",
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
-])
-
-with sekme1:
+])with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
     else:
@@ -270,7 +265,6 @@ with sekme1:
             etiket = f"[🕒 {saat_tr} | {etiket_rozet}] {m['name']} ({l_ad})"
             bol_gollu_adaylar.append((tr_dt_val, ust25_p, ust35_p, saat_tr, etiket, m))
 
-        # Maçları başlama saatine göre (en erken saatten en geç saate) sırala
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
 
         on_plana_cikanlar = sorted([x for x in bol_gollu_adaylar if x[1] >= 55.0], key=lambda x: x[1], reverse=True)[:3]
@@ -329,28 +323,7 @@ with sekme1:
                 </div>
             </div>
         </div>
-        """, unsafe_allow_html=True)
-
-        en_iyi_iy_ms = sonuc.get("en_yuksek_iy_ms_3arti", sonuc.get("en_yuksek_iy_ms_skor", "İY 1:0 / MS 2:1"))
-        iy_ms_3arti_haplar = "".join([f"<span class='iy-ms-hap'>{x}</span>" for x in sonuc.get("top_iy_ms_3arti_skorlar", [])])
-        iy_ms_tum_haplar = "".join([f"<span class='iy-ms-hap'>{x}</span>" for x in sonuc.get("top_iy_ms_skorlar", [])])
-
-        st.markdown(f"""
-        <div class="iy-ms-kart">
-            <div style="font-size:13px; font-weight:800; color:#c7d2fe; margin-bottom:6px;">
-                🎯 İLK YARI SKOR - MAÇ SONU SKOR TAHMİNLERİ (3+ GOL & GENEL SENARYOLAR)
-            </div>
-            <div style="font-size:21px; font-weight:900; color:#fde047; margin-bottom:10px;">
-                🏆 En Güçlü İY / MS Skor Tahmini: {en_iyi_iy_ms}
-            </div>
-            <div style="font-size:12px; color:#e0e7ff; font-weight:700; margin-bottom:4px;">🔥 En Az 3 Gol (2.5 ÜST) İY Skor / MS Skor Kombinasyonları:</div>
-            <div style="margin-bottom:10px;">{iy_ms_3arti_haplar}</div>
-            <div style="font-size:12px; color:#c7d2fe; font-weight:700; margin-bottom:4px;">📊 Genel En Yüksek Olasılıklı İY Skor / MS Skor Tahminleri:</div>
-            <div>{iy_ms_tum_haplar}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown(f"""
+        """, unsafe_allow_html=True)st.markdown(f"""
         <div class="banko-kart">
             <div>
                 <div style="font-size:12px; font-weight:800; color:#a7f3d0;">💎 3 GOL VE ÜZERİ ÖZEL BANKO TERCİH • <span style="color:#fde68a;">{sonuc['banko_etiket']}</span></div>
@@ -370,9 +343,9 @@ with sekme1:
                 🟡 NESİNE GÜNCEL ORANLARI
             </div>
             <div style="font-size:15px; color:#1e293b; line-height:1.8;">
-                • <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
-                • <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
-                • <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
+- <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
+- <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
+- <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
             </div>
             <div style="font-size:11px; color:#64748b; margin-top:6px;">Kaynak: {sonuc['oran_kaynak']}</div>
         </div>
@@ -415,9 +388,7 @@ with sekme1:
         renkli_kutu_ciz(r4c1, "0'DAN 0 (İY 0 / MS 0)", sonuc["iht_0_0"], "İlk Yarı & Maç Berabere", "linear-gradient(135deg, #0d9488, #115e59)", ondalik=2)
         renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
         renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
-        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
-
-        with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
+        renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
             st.success(f"📊 **Son 6 Maç (18 Karşılaşma) 3+ Gol (2.5 ÜST) Gerçekleşme Oranı: %{sonuc['son6_ust_orani']:.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
             with s6_1:
@@ -460,9 +431,7 @@ with sekme1:
         st.area_chart(grafik_df, color=["#eab308", "#8b5cf6"])
         st.markdown("</div>", unsafe_allow_html=True)
 
-        st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
-
-with sekme2:
+        st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (Toplam 24 Hazır Kupon)")
     st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • **8 Adet İY 1.5 ÜST** + **8 Adet 10+ Toplam Korner** + **8 Adet Karışık (3+ Gol & İY 1.5 ÜST & 10+ Korner)** kombine kuponu.")
 
@@ -570,9 +539,7 @@ with sekme2:
         with alt_sekme2:
             kupon_listesi_bas(9, kuponlar_korner, "korner", "linear-gradient(135deg, #064e3b, #065f46)")
         with alt_sekme3:
-            kupon_listesi_bas(17, kuponlar_karisik, "karisik", "linear-gradient(135deg, #311042, #4c1d95)")
-
-with sekme3:
+            kupon_listesi_bas(17, kuponlar_karisik, "karisik", "linear-gradient(135deg, #311042, #4c1d95)")with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
         st.rerun()
@@ -623,9 +590,7 @@ with sekme4:
                     <div style="background:#0f172a; color:#fff; padding:8px 16px; border-radius:10px; font-size:20px; font-weight:900;">{ev_skor} - {dep_skor}</div>
                 </div>
             </div>
-            """, unsafe_allow_html=True)
-
-if "ai_mesajlar" not in st.session_state:
+            """, unsafe_allow_html=True)if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
         {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **10+ korner / 3+ gol** ihtimallerini birlikte inceleyebiliriz!"}
     ]
@@ -708,4 +673,3 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
-
