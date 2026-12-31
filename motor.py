@@ -123,6 +123,7 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
     except Exception:
         pass
     return "⛅ Güncel Meteoroloji Bağlantısı (14°C | Rüzgar: 12 km/s)", "Hava ve saha zemini normal maç temposu için uygun."
+
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -279,6 +280,7 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
+
 def takim_derin_analiz_cek(lig_kodu, takim_id, rakip_id):
     if not lig_kodu or lig_kodu == "all":
         return None
@@ -421,6 +423,7 @@ def puan_tablosu_cek(lig_kodu):
     except Exception:
         pass
     return tablo
+
 def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -452,6 +455,8 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     mk_ham = mac.get("mk_ham", [])
     oran_bulundu = False
     iy_tempo_carpan = 0.46
+    iddaa_o1, iddaa_o0, iddaa_o2 = None, None, None
+    oran_kaynak_etiket = "Yapay Zeka xG Piyasa Modeli"
 
     if len(mk_ham) > 22:
         try:
@@ -459,6 +464,11 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
             o0 = float(str(mk_ham[19]).replace(",", "."))
             o2 = float(str(mk_ham[20]).replace(",", "."))
             if o1 > 1.0 and o2 > 1.0:
+                iddaa_o1 = round(o1, 2)
+                iddaa_o0 = round(o0, 2) if o0 > 1.0 else 3.20
+                iddaa_o2 = round(o2, 2)
+                oran_kaynak_etiket = "✅ Resmi İddaa Merkezi Bülteni (Nesine / Bilyoner / Misli Ortak Oran)"
+
                 p1, p0, p2 = 1/o1, (1/o0 if o0 > 1 else 0.28), 1/o2
                 top_p = p1 + p0 + p2
                 ev_guc_payi = (p1 + p0 * 0.42) / top_p
@@ -476,9 +486,9 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
                 ev_xg = max(0.35, min(3.4, toplam_beklenen_gol * ev_guc_payi * 1.08))
                 dep_xg = max(0.35, min(3.4, toplam_beklenen_gol * dep_guc_payi * 1.02))
                 iy_tempo_carpan = min(0.56, max(0.42, 0.44 + (toplam_beklenen_gol - 2.5) * 0.06))
-                ev_form = f"2026-2027 Piyasa: {o1:.2f} | Güç: %{(p1/top_p)*100:.0f}"
-                dep_form = f"2026-2027 Piyasa: {o2:.2f} | Güç: %{(p2/top_p)*100:.0f}"
-                kaynak = f"✅ 2026-2027 H2H + Piyasa + Son 10 Maç Sentezi ({lig_ismi})"
+                ev_form = f"İddaa Oran: {o1:.2f} | Güç: %{(p1/top_p)*100:.0f}"
+                dep_form = f"İddaa Oran: {o2:.2f} | Güç: %{(p2/top_p)*100:.0f}"
+                kaynak = f"✅ 2026-2027 H2H + İddaa Piyasa + Son 10 Maç Sentezi ({lig_ismi})"
                 oran_bulundu = True
         except Exception:
             pass
@@ -509,6 +519,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
             ev_form = "2026-2027 İç Saha Güç Endeksi"
             dep_form = "2026-2027 Deplasman Güç Endeksi"
             kaynak = f"✅ 2026-2027 Sezon Geniş İstatistik Modeli ({lig_ismi})"
+
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -533,6 +544,11 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ms1 = np.sum(np.tril(mat, -1)) * 100
     ms0 = np.sum(np.diag(mat)) * 100
     ms2 = np.sum(np.triu(mat, 1)) * 100
+
+    if iddaa_o1 is None:
+        iddaa_o1 = round(max(1.08, min(14.50, 91.5 / max(6.5, ms1))), 2)
+        iddaa_o0 = round(max(2.10, min(9.50, 91.5 / max(10.0, ms0))), 2)
+        iddaa_o2 = round(max(1.08, min(16.00, 91.5 / max(6.0, ms2))), 2)
 
     ust15 = (1 - sum(mat[e][d] for e in range(8) for d in range(8) if e + d <= 1)) * 100
     alt25 = sum(mat[e][d] for e in range(8) for d in range(8) if e + d <= 2) * 100
@@ -620,9 +636,10 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     en_iyi = max(banko_havuzu, key=lambda x: x[1] * x[2])
     banko_ad, banko_oran, _, banko_neden = en_iyi
     if son_dakika_aktif:
-        banko_etiket = f"🔄 Maça {int(kalan_dakika_baslangic)} dk kala Kadro, Hava & Piyasa verileriyle güncellendi!"
+        banko_etiket = f"🔄 Maça {int(kalan_dakika_baslangic)} dk kala Kadro, Hava & İddaa Oranlarıyla güncellendi!"
     else:
         banko_etiket = "⏳ Maç başlangıcına 2 saat kala resmi ilk 11 ve son oranlarla otomatik güncellenir."
+
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
@@ -700,6 +717,8 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
 
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
+        "iddaa_o1": iddaa_o1, "iddaa_o0": iddaa_o0, "iddaa_o2": iddaa_o2,
+        "oran_kaynak_etiket": oran_kaynak_etiket,
         "ev_logo": ev_logo, "dep_logo": dep_logo, "top3_skor": top3_skor,
         "ev_form": ev_form, "dep_form": dep_form,
         "hakem_ad": hakem_ad, "hakem_analiz": hakem_analiz,
@@ -730,3 +749,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
