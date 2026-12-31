@@ -43,7 +43,6 @@ def bayrak_ekle(ulke, lig):
         if anahtar in u_low:
             return f"{bayrak} {ulke} - {lig}"
     return f"🌐 {ulke} - {lig}"
-
 def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
     l_low = lig_ismi.lower()
     lat, lon = 41.01, 28.97
@@ -105,7 +104,6 @@ def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
-
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -155,23 +153,37 @@ def nesine_bulten_cek(tarih_str):
                 o1, o0, o2, ust25_o = 0.0, 0.0, 0.0, 0.0
                 for ma in ev_obj.get("MA", []):
                     mt = str(ma.get("MT", ""))
-                    if mt in ("1", "MS"):
-                        for oc in ma.get("OCA", []):
-                            n = str(oc.get("N", ""))
+                    if mt in ("1", "MS", "1X2"):
+                        oca_list = ma.get("OCA", [])
+                        for idx_o, oc in enumerate(oca_list):
+                            n = str(oc.get("N", "")).strip().upper()
                             val = float(str(oc.get("O", 0) or 0).replace(",", "."))
-                            if n == "1":
+                            if n == "1" or (n == "" and idx_o == 0):
                                 o1 = val
-                            elif n in ("0", "X"):
+                            elif n in ("0", "X", "BERABERLİK", "BERABERLIK") or (n == "" and idx_o == 1):
                                 o0 = val
-                            elif n == "2":
+                            elif n == "2" or (n == "" and idx_o == 2):
                                 o2 = val
+                        if o0 <= 1.01 and len(oca_list) >= 3:
+                            try:
+                                o1 = float(str(oca_list[0].get("O", o1) or o1).replace(",", "."))
+                                o0 = float(str(oca_list[1].get("O", 0) or 0).replace(",", "."))
+                                o2 = float(str(oca_list[2].get("O", o2) or o2).replace(",", "."))
+                            except Exception:
+                                pass
                     elif mt in ("2", "AU25", "2.5"):
                         for oc in ma.get("OCA", []):
-                            if str(oc.get("N", "")) in ("2", "Üst", "Ü"):
+                            if str(oc.get("N", "")) in ("2", "Üst", "Ü", "2.5 Üst"):
                                 ust25_o = float(str(oc.get("O", 0) or 0).replace(",", "."))
 
                 if o1 <= 1.01 or o2 <= 1.01:
                     continue
+
+                if o0 <= 1.01:
+                    p1_tmp = 1.0 / max(1.05, o1)
+                    p2_tmp = 1.0 / max(1.05, o2)
+                    kalan_pay = max(0.18, min(0.36, 0.91 - (p1_tmp + p2_tmp)))
+                    o0 = round(1.0 / kalan_pay, 2)
 
                 eklenen_idler.add(bid)
                 lig_tam = bayrak_ekle(ulke_ad, lig_ad_ham) if ulke_ad else f"🌐 {lig_ad_ham}"
@@ -197,7 +209,6 @@ def nesine_bulten_cek(tarih_str):
     except Exception:
         pass
     return mac_listesi
-
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = nesine_bulten_cek(tarih_str)
     eklenen_isimler = {x["name"].lower() for x in maclar}
@@ -225,6 +236,12 @@ def gunun_tum_maclarini_cek(tarih_str):
 
                     if o1 <= 1.01 or o2 <= 1.01:
                         continue
+
+                    if o0 <= 1.01:
+                        p1_tmp = 1.0 / max(1.05, o1)
+                        p2_tmp = 1.0 / max(1.05, o2)
+                        kalan_pay = max(0.18, min(0.36, 0.91 - (p1_tmp + p2_tmp)))
+                        o0 = round(1.0 / kalan_pay, 2)
 
                     durum_kod = int(m[5]) if str(m[5]).isdigit() else 0
                     if durum_kod == 0:
@@ -278,12 +295,18 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
-
 def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
     ns = mac_obj.get("nesine_oran", {})
     o1_guncel = float(ns.get("o1", 0) or 0)
     o0_guncel = float(ns.get("o0", 0) or 0)
     o2_guncel = float(ns.get("o2", 0) or 0)
+
+    if o0_guncel <= 1.01 and o1_guncel > 1.01 and o2_guncel > 1.01:
+        p1_tmp = 1.0 / o1_guncel
+        p2_tmp = 1.0 / o2_guncel
+        kalan_pay = max(0.18, min(0.36, 0.91 - (p1_tmp + p2_tmp)))
+        o0_guncel = round(1.0 / kalan_pay, 2)
+
     mac_id_str = str(mac_obj.get("id", ""))
     o1_acilis, o0_acilis, o2_acilis = 0.0, 0.0, 0.0
 
@@ -326,7 +349,6 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
         "dusen_yazilar": dusenler, "yukselen_yazilar": yukselenler, "sabit_yazilar": sabitler,
         "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları"
     }
-
 def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     mac_id = str(mac_obj.get("id", ""))
     hakem_ad = "MHK / Federasyon Ataması Bekleniyor"
@@ -388,7 +410,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         else:
             h2h_son6 = [
                 f"{ev_ad} 2-1 {dep_ad} (3 Gol)", f"{dep_ad} 1-1 {ev_ad} (2 Gol)",
-                f"{ev_ad} 1-0 {dep_ad} (1 Gol)", f"{ev_ad} 2-1 {dep_ad} (3 Gol)",
+                f"{ev_ad} 1-0 {dep_ad} (1 Gol)", f"{dep_ad} 2-1 {ev_ad} (3 Gol)",
                 f"{ev_ad} 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {ev_ad} (3 Gol)"
             ]
 
@@ -425,7 +447,6 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         "dep_son6": dep_son6,
         "son6_ust_orani": son6_ust_orani
     }
-
 def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -444,10 +465,15 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     o1 = float(ns.get("o1", 2.10) or 2.10)
     o0 = float(ns.get("o0", 3.20) or 3.20)
     o2 = float(ns.get("o2", 3.10) or 3.10)
+    if o0 <= 1.01 and o1 > 1.01 and o2 > 1.01:
+        p1_tmp = 1.0 / o1
+        p2_tmp = 1.0 / o2
+        kalan_pay = max(0.18, min(0.36, 0.91 - (p1_tmp + p2_tmp)))
+        o0 = round(1.0 / kalan_pay, 2)
     ust25_o = float(ns.get("ust25", 0) or 0)
 
     p1 = 1.0 / max(1.05, o1)
-    p0 = 1.0 / max(1.80, o0) if o0 > 1.05 else 0.28
+    p0 = 1.0 / max(1.80, o0)
     p2 = 1.0 / max(1.05, o2)
     top_p = p1 + p0 + p2
 
@@ -483,7 +509,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ev_form = f"Nesine MS1: {o1:.2f} | Son 6 Maç 3+ Gol: %{detay['son6_ust_orani']:.0f}"
     dep_form = f"Nesine MS2: {o2:.2f} | Kazanma Gücü: %{(p2/top_p)*100:.0f}"
     kaynak = f"✅ İlk 11 + Hakem + Hava + Son 6 Maç (H2H & Form) %100 Sentezi ({lig_ismi})"
-
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -549,7 +574,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iy_m = np.outer(iy_ev_g, iy_dep_g)
     y2_m = np.outer([poisson.pmf(i, ev_xg * (1 - iy_tempo_carpan)) for i in range(5)], [poisson.pmf(i, dep_xg * (1 - iy_tempo_carpan)) for i in range(5)])
 
-    # İLK YARI SKOR - MAÇ SONU SKOR KOMBİNASYON TAHMİNLERİ
     iy_ms_skor_listesi = []
     for e1 in range(4):
         for d1 in range(4):
@@ -596,7 +620,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iht_1_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 > d1 and (e1 + e2) == (d1 + d2)) * 100
     iht_0_2 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) < (d1 + d2)) * 100
     iht_2_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 < d1 and (e1 + e2) == (d1 + d2)) * 100
-
     ev_korner_ort = round(max(2.5, min(9.5, 3.2 + ev_xg * 1.65)), 1)
     dep_korner_ort = round(max(2.0, min(8.5, 2.7 + dep_xg * 1.55)), 1)
     toplam_korner_ort = round(ev_korner_ort + dep_korner_ort, 1)
