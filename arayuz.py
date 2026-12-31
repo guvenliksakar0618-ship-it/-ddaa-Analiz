@@ -296,7 +296,6 @@ with sekme1:
         dep_harf = "".join([k[0] for k in dep.split()[:2]]).upper() if dep else "DP"
 
         en_guclu_3arti_skor = sonuc.get("en_yuksek_3arti_skor", sonuc["top3_skor"][0])
-        skor_3arti_etiketleri = "".join([f"<span class='skor-hap'>{s}</span>" for s in sonuc.get("top_3arti_skorlar", sonuc["top3_skor"][:4])])
 
         st.markdown(f"""
         <div class="ana-kart">
@@ -311,10 +310,8 @@ with sekme1:
                 </div>
                 <div style="flex:1.4; min-width:240px; margin:12px 0;">
                     <div class="saat-rozet">📅 {secilen_tarih_yazili} • 🕒 {mac_saat} (TSİ)</div><br>
-                    <div style="font-size:11px; color:#0284c7; font-weight:900; margin-top:6px;">🔥 EN YÜKSEK OLASILIKLI 3+ GOL SKORU</div>
+                    <div style="font-size:11px; color:#0284c7; font-weight:900; margin-top:6px;">SKOR TAHMİNİ</div>
                     <div><span class="skor-ana">🏆 {en_guclu_3arti_skor}</span></div>
-                    <div style="font-size:11px; color:#94a3b8; font-weight:700; margin:6px 0 4px 0;">DİĞER 3 GOL VE ÜZERİ SKOR SENARYOLARI</div>
-                    <div>{skor_3arti_etiketleri}</div>
                 </div>
                 <div style="flex:1; min-width:140px;">
                     <div style="width:68px; height:68px; margin:0 auto 10px auto; background:linear-gradient(135deg, #dc2626, #0f172a); color:#fff; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900; border:3px solid #fecaca;">{dep_harf}</div>
