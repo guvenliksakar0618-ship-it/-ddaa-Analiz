@@ -23,7 +23,6 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("❌ Hatalı şifre!")
     st.stop()
-
 st.markdown("""
 <style>
     .stApp { background-color: #f4f7fb; color: #1e293b; }
@@ -178,7 +177,6 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
-
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
     with col:
         yuzde_str = f"%{yuzde:.2f}" if ondalik == 2 else f"%{yuzde:.0f}"
@@ -254,7 +252,6 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
-
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
@@ -348,7 +345,6 @@ with sekme1:
             <div>{iy_ms_tum_haplar}</div>
         </div>
         """, unsafe_allow_html=True)
-
         st.markdown(f"""
         <div class="banko-kart">
             <div>
@@ -415,7 +411,6 @@ with sekme1:
         renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc["iht_1_2"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
         renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc["iht_2_1"], "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
         renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc["iht_0_1"], "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
-
         with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
             st.success(f"📊 **Son 6 Maç (18 Karşılaşma) 3+ Gol (2.5 ÜST) Gerçekleşme Oranı: %{sonuc['son6_ust_orani']:.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
@@ -460,7 +455,6 @@ with sekme1:
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
-
 with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine (İlk Yarı 1.5 ÜST • 8 Hazır Kupon)")
     st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Öncelik: İngiltere Premier Lig, Championship, Portekiz Premier Lig, Türkiye Süper Lig — Bültende yoksa günün en yüksek İY 1.5 ÜST maçları otomatik taranır.")
@@ -511,14 +505,15 @@ with sekme2:
         aday_sayisi = min(len(birlesik_havuz), 16)
         en_iyiler = birlesik_havuz[:aday_sayisi]
 
-        kupon_indeksleri = [,
- ,
- ,
- ,
- ,
- ,
- ,
-            [3, 5, 8, 11]
+        kupon_indeksleri = [
+            (0, 1, 2, 3),
+            (0, 2, 4, 5),
+            (1, 3, 4, 6),
+            (0, 1, 5, 7),
+            (2, 3, 6, 8),
+            (0, 4, 7, 9),
+            (1, 2, 8, 10),
+            (3, 5, 8, 11)
         ]
 
         olusan_kuponlar = []
@@ -526,7 +521,7 @@ with sekme2:
             if max(idx_list) < len(en_iyiler):
                 olusan_kuponlar.append([en_iyiler[i] for i in idx_list])
 
-        if len(olusan_kuponlar) < 7 and len(en_iyiler) >= 4:
+        if len(olusan_kuponlar) < 8 and len(en_iyiler) >= 4:
             for kaydir in range(len(olusan_kuponlar), 8):
                 secim_4 = [en_iyiler[(kaydir + k) % len(en_iyiler)] for k in range(4)]
                 olusan_kuponlar.append(secim_4)
@@ -559,7 +554,6 @@ with sekme2:
                 {satirlar_html}
             </div>
             """, unsafe_allow_html=True)
-
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
@@ -612,7 +606,6 @@ with sekme4:
                 </div>
             </div>
             """, unsafe_allow_html=True)
-
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
         {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **en az 3 gol (2.5 ÜST ve üzeri)** ihtimallerini birlikte inceleyebiliriz!"}
@@ -690,4 +683,3 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
-
