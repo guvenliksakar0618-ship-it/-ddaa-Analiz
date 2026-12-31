@@ -86,6 +86,7 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00"):
     except Exception:
         pass
     return "⛅ Güncel Meteoroloji (15°C | Rüzgar: 11 km/s)", "Hava ve saha zemini normal maç temposu için uygun.", 1.02
+
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -277,6 +278,7 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
+
 def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
     ns = mac_obj.get("nesine_oran", {})
     o1_guncel = float(ns.get("o1", 0) or 0)
@@ -386,7 +388,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         else:
             h2h_son6 = [
                 f"{ev_ad} 2-1 {dep_ad} (3 Gol)", f"{dep_ad} 1-1 {ev_ad} (2 Gol)",
-                f"{ev_ad} 1-0 {dep_ad} (1 Gol)", f"{dep_ad} 2-1 {ev_ad} (3 Gol)",
+                f"{ev_ad} 1-0 {dep_ad} (1 Gol)", f"{ev_ad} 2-1 {dep_ad} (3 Gol)",
                 f"{ev_ad} 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {ev_ad} (3 Gol)"
             ]
 
@@ -403,7 +405,6 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
             f"Rakip K 1-3 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 Rakip L (3 Gol)"
         ]
 
-    # Son 6 maçlardaki 3+ gol (2.5 ÜST) yüzdesi
     tum_18_mac = h2h_son6 + ev_son6 + dep_son6
     ust_sayisi = 0
     for m_str in tum_18_mac:
@@ -424,6 +425,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         "dep_son6": dep_son6,
         "son6_ust_orani": son6_ust_orani
     }
+
 def gercek_veri_ve_analiz(mac, hizli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
@@ -470,7 +472,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         hava_durum, hava_etki, hava_carpan = hava_durumu_analiz_cek(lig_ismi, mac_saat)
         detay = detayli_mac_ve_son6_cek(mac, ev_ad, dep_ad, ev_xg, dep_xg)
 
-    # İlk 11, Hakem Yönetim Tarzı, Hava Durumu ve Son 6 Maç Sentezi ile xG Kalibrasyonu
     toplam_kalibre_carpan = hava_carpan * detay["hakem_gol_carpan"]
     if detay["son6_ust_orani"] >= 60.0:
         toplam_kalibre_carpan *= 1.05
@@ -482,6 +483,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ev_form = f"Nesine MS1: {o1:.2f} | Son 6 Maç 3+ Gol: %{detay['son6_ust_orani']:.0f}"
     dep_form = f"Nesine MS2: {o2:.2f} | Kazanma Gücü: %{(p2/top_p)*100:.0f}"
     kaynak = f"✅ İlk 11 + Hakem + Hava + Son 6 Maç (H2H & Form) %100 Sentezi ({lig_ismi})"
+
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -516,7 +518,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     en_yuksek_skor = f"{skorlar[0][1]} (%{skorlar[0][0]*100:.1f})"
     top3_skor = [f"{s[1]} (%{s[0]*100:.1f})" for s in skorlar[:5]]
 
-    # En Az 3 Gol ve Üzeri (Toplam Gol >= 3) Yüksek Olasılıklı Skorlar
     bol_gollu_skorlar = [(mat_skor[e][d], f"{e}:{d}") for e in range(6) for d in range(6) if (e + d) >= 3]
     bol_gollu_skorlar.sort(reverse=True)
     en_yuksek_3arti_skor = f"{bol_gollu_skorlar[0][1]} (%{bol_gollu_skorlar[0][0]*100:.1f})"
@@ -547,6 +548,34 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iy_dep_g = [poisson.pmf(i, dep_xg * iy_tempo_carpan) for i in range(5)]
     iy_m = np.outer(iy_ev_g, iy_dep_g)
     y2_m = np.outer([poisson.pmf(i, ev_xg * (1 - iy_tempo_carpan)) for i in range(5)], [poisson.pmf(i, dep_xg * (1 - iy_tempo_carpan)) for i in range(5)])
+
+    # İLK YARI SKOR - MAÇ SONU SKOR KOMBİNASYON TAHMİNLERİ
+    iy_ms_skor_listesi = []
+    for e1 in range(4):
+        for d1 in range(4):
+            p_iy = iy_m[e1][d1]
+            if p_iy < 0.02:
+                continue
+            for e2 in range(4):
+                for d2 in range(4):
+                    ms_e, ms_d = e1 + e2, d1 + d2
+                    if ms_e > 5 or ms_d > 5:
+                        continue
+                    p_komb = p_iy * y2_m[e2][d2]
+                    if (ms_e + ms_d) >= 3:
+                        p_komb *= 1.18
+                    iy_ms_skor_listesi.append((p_komb, (ms_e + ms_d) >= 3, f"İY {e1}:{d1} / MS {ms_e}:{ms_d}"))
+
+    top_iy_ms = sum(x[0] for x in iy_ms_skor_listesi) or 1.0
+    iy_ms_skor_listesi = [(x[0] / top_iy_ms, x[1], x[2]) for x in iy_ms_skor_listesi]
+    iy_ms_skor_listesi.sort(key=lambda x: x[0], reverse=True)
+
+    en_yuksek_iy_ms_skor = f"{iy_ms_skor_listesi[0][2]} (%{iy_ms_skor_listesi[0][0]*100:.2f})"
+    top_iy_ms_skorlar = [f"{x[2]} (%{x[0]*100:.2f})" for x in iy_ms_skor_listesi[:6]]
+
+    iy_ms_3arti_listesi = [x for x in iy_ms_skor_listesi if x[1]]
+    en_yuksek_iy_ms_3arti = f"{iy_ms_3arti_listesi[0][2]} (%{iy_ms_3arti_listesi[0][0]*100:.2f})"
+    top_iy_ms_3arti_skorlar = [f"{x[2]} (%{x[0]*100:.2f})" for x in iy_ms_3arti_listesi[:6]]
 
     iy_05_ust = 100 - (iy_m[0][0] * 100)
     iy_15_ust = (1 - sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d <= 1)) * 100
@@ -586,8 +615,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     kalan_dk_baslangic = (mac_tr_dt - su_an_tr).total_seconds() / 60.0 if mac_tr_dt != datetime.max else 300
     son_dakika_aktif = 0 < kalan_dk_baslangic <= 120
 
-    # KESİN KURAL: En az 3 Gol ve Üzeri (2.5 ÜST, 3.5 ÜST, 4.5 ÜST, +6 GOL, İY 2.5 ÜST, Takım 2.5 ÜST)
-    # 3 golden aşağısı (1.5 ÜST, 0.5 ÜST vb.) ASLA banko / ön plana çıkarılmaz!
     bol_gollu_havuz = [
         ("MS 2.5 ÜST (En Az 3 Gol)", ust25, 1.35, f"İlk 11, hakem yönetimi, hava durumu ve son 6 maç (%{detay['son6_ust_orani']:.0f} 3+ gol) verilerine göre en az 3 gol bekleniyor."),
         ("MS 3.5 ÜST (En Az 4 Gol)", ust35, 1.48, f"Yüksek hücum temposu ({ev_xg + dep_xg:.2f} xG) ve son 6 maç gol ortalamaları 4+ gole işaret ediyor."),
@@ -604,6 +631,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         if not son_dakika_aktif else
         f"🔄 Maça {int(kalan_dk_baslangic)} dk kala İlk 11, Hakem & Hava ile güncellendi!"
     )
+
     dakika_araliklari = ["0-15'", "16-30'", "31-45'", "46-60'", "61-75'", "76-90'"]
     agirliklar = [0.12, 0.15, 0.18, 0.16, 0.18, 0.21]
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
@@ -664,6 +692,10 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "ev_logo": ev_logo, "dep_logo": dep_logo,
         "en_yuksek_skor": en_yuksek_skor, "top3_skor": top3_skor,
         "en_yuksek_3arti_skor": en_yuksek_3arti_skor, "top_3arti_skorlar": top_3arti_skorlar,
+        "en_yuksek_iy_ms_skor": en_yuksek_iy_ms_skor,
+        "top_iy_ms_skorlar": top_iy_ms_skorlar,
+        "en_yuksek_iy_ms_3arti": en_yuksek_iy_ms_3arti,
+        "top_iy_ms_3arti_skorlar": top_iy_ms_3arti_skorlar,
         "ev_form": ev_form, "dep_form": dep_form,
         "hakem_ad": detay["hakem_ad"], "hakem_analiz": detay["hakem_analiz"],
         "hava_durum": hava_durum, "hava_etki": hava_etki,
@@ -700,3 +732,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
+
