@@ -142,14 +142,6 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         border-left: 6px solid #3b82f6;
     }
-    .kombine-kart {
-        background: linear-gradient(135deg, #0f172a, #1e3a8a);
-        color: #ffffff;
-        border-radius: 16px;
-        padding: 18px 22px;
-        margin-bottom: 14px;
-        border: 2px solid #38bdf8;
-    }
     div[data-testid="stPopover"] {
         position: fixed !important;
         bottom: 58px !important;
@@ -231,7 +223,7 @@ with col_ust2:
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
 
-with st.spinner("Nesine bülteni taranıyor ve maçlar saatine göre sıralanıyor..."):
+with st.spinner("Nesine + Mackolik + Google canlı bülteni taranıyor ve maçlar saatine göre sıralanıyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
 
 tum_maclar = [
@@ -278,7 +270,7 @@ with sekme1:
         on_plana_cikanlar = sorted([x for x in bol_gollu_adaylar if x[1] >= 55.0], key=lambda x: x[1], reverse=True)[:3]
         if on_plana_cikanlar:
             st.markdown("#### 🔥 Öne Çıkan En Az 3 Gol (2.5 ÜST & Üzeri) Potansiyelli Maçlar")
-            st.caption("İlk 11, hakem yönetimi, hava durumu ve son 6 maç gol temposuna göre 3 gol altındaki maçlar elenmiştir.")
+            st.caption("İlk 11, sakat/cezalı golcüler, hakem yönetimi, hava durumu ve son 6 maç temposuna göre 3 gol altındaki maçlar elenmiştir.")
             oc1, oc2, oc3 = st.columns(3)
             for i, (_, u25, u35, s_tr, _, m_on) in enumerate(on_plana_cikanlar):
                 hedef_col = [oc1, oc2, oc3][i]
@@ -421,6 +413,50 @@ with sekme1:
         renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc.get("iht_0_1", 0), "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
 
 
+        with st.expander("🌤️ Maç Hava Durumu & Zemin Analizi (Maça 1 Saat Kala Resmi Saatlik Veri)", expanded=True):
+            st.info(f"**{sonuc['hava_durum']}**\n\n{sonuc['hava_etki']}")
+
+        with st.expander("🧑‍⚖️ Orta Hakem Analizi & Hakem Nasıl Yönetiyor? (Resmi Rapor)", expanded=True):
+            st.warning(f"🧑‍⚖️ **Resmi Orta Hakem:** {sonuc['hakem_ad']}\n\n{sonuc['hakem_analiz']}")
+
+        with st.expander("🚑 Sakat & Cezalı / Eksik Önemli Golcü Oyuncular (Nesine / Mackolik / Google Canlı)", expanded=True):
+            sk1, sk2 = st.columns(2)
+            with sk1:
+                st.markdown(f"**🏠 {ev} — Sakat & Cezalı / Eksik Golcüler**")
+                for s_oyuncu in sonuc.get("ev_sakatlar", []):
+                    st.write(f"• {s_oyuncu}")
+            with sk2:
+                st.markdown(f"**✈️ {dep} — Sakat & Cezalı / Eksik Golcüler**")
+                for s_oyuncu in sonuc.get("dep_sakatlar", []):
+                    st.write(f"• {s_oyuncu}")
+
+        with st.expander("👕 Sahaya Çıkacak Güncel İlk 11 & Eski İlk 11 Kadrosu (Maça 1 Saat Kala Resmi Güncelleme)", expanded=True):
+            st.success(f"📌 **Kadro Güncelleme Durumu:** {sonuc['kadro_durum']}")
+            tab_guncel11, tab_eski11 = st.tabs([
+                "🟢 Sahaya Çıkacak Güncel İlk 11 Kadrosu",
+                "📜 Eski İlk 11 Kadrosu (Bir Önceki Maçın 11'i)"
+            ])
+            with tab_guncel11:
+                k1, k2 = st.columns(2)
+                with k1:
+                    st.markdown(f"**🏠 {ev} Güncel İlk 11**")
+                    for oyuncu in sonuc.get("ev_11", []):
+                        st.write(f"• {oyuncu}")
+                with k2:
+                    st.markdown(f"**✈️ {dep} Güncel İlk 11**")
+                    for oyuncu in sonuc.get("dep_11", []):
+                        st.write(f"• {oyuncu}")
+            with tab_eski11:
+                ek1, ek2 = st.columns(2)
+                with ek1:
+                    st.markdown(f"**🏠 {ev} Eski İlk 11 (Önceki Maç)**")
+                    for oyuncu in sonuc.get("ev_eski_11", []):
+                        st.write(f"• {oyuncu}")
+                with ek2:
+                    st.markdown(f"**✈️ {dep} Eski İlk 11 (Önceki Maç)**")
+                    for oyuncu in sonuc.get("dep_eski_11", []):
+                        st.write(f"• {oyuncu}")
+
         with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
             st.success(f"📊 **Son 6 Maç (18 Karşılaşma) 3+ Gol (2.5 ÜST) Gerçekleşme Oranı: %{sonuc['son6_ust_orani']:.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
@@ -436,22 +472,6 @@ with sekme1:
                 st.markdown(f"**✈️ {dep} — Rakipleriyle Son 6 Maç**")
                 for m_yazi in sonuc["dep_son6"]:
                     st.write(f"• {m_yazi}")
-
-        with st.expander("🌤️ Maç Hava Durumu & Zemin Analizi (Güncel Saatlik Veri)", expanded=True):
-            st.info(f"**{sonuc['hava_durum']}** — {sonuc['hava_etki']}")
-
-        with st.expander("👕 Sahaya Çıkacak İlk 11 Kadroları & 🧑‍⚖️ Hakem Nasıl Yönetiyor? (Detaylı Analiz)", expanded=True):
-            st.info(f"🧑‍⚖️ **Orta Hakem:** {sonuc['hakem_ad']}\n\n{sonuc['hakem_analiz']}")
-            st.caption(f"📌 Kadro Durumu: {sonuc['kadro_durum']}")
-            k1, k2 = st.columns(2)
-            with k1:
-                st.markdown(f"**🏠 {ev} İlk 11**")
-                for oyuncu in sonuc["ev_11"]:
-                    st.write(f"• {oyuncu}")
-            with k2:
-                st.markdown(f"**✈️ {dep} İlk 11**")
-                for oyuncu in sonuc["dep_11"]:
-                    st.write(f"• {oyuncu}")
 
         with st.expander("🚩 Korner İstatistikleri & Tahminleri"):
             kc1, kc2, kc3 = st.columns(3)
@@ -634,7 +654,7 @@ with sekme4:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **İlk Yarı Skor - Maç Sonu Skor** tahminlerini, ilk 11, hakem yönetimi, hava durumu, son 6 maç analizini ve **10+ korner / 3+ gol** ihtimallerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Güncel İlk 11 & Eski 11** kadrolarını, **Sakat/Cezalı Golcü** raporunu, **Hakem Yönetimini**, **Hava Durumunu** ve **3+ Gol / 10+ Korner** tahminlerini birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -656,7 +676,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
         key="futxg_dosya_ekle"
     )
-    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Korner kaç olur? / İY/MS skor ne olur?")
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Sakat/cezalı golcü var mı? / Hakem nasıl?")
 
     col_s1, col_s2 = st.columns([2, 1])
     with col_s1:
@@ -687,7 +707,11 @@ with st.popover("🤖 FutXG Ai Sohbet"):
             a_ev, a_dep, a_s = aktif
             en_3arti = a_s.get("en_yuksek_3arti_skor", a_s["top3_skor"][0])
             en_iy_ms = a_s.get("en_yuksek_iy_ms_3arti", "İY 1:0 / MS 2:1")
-            if any(k in s_low for k in ["korner", "köşe"]):
+            if any(k in s_low for k in ["sakat", "cezalı", "eksik", "golcü"]):
+                ev_sk_yazi = "\n".join(a_s.get("ev_sakatlar", []))
+                dep_sk_yazi = "\n".join(a_s.get("dep_sakatlar", []))
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Sakat & Cezalı / Eksik Golcü Raporu:\n\n**{a_ev}:**\n{ev_sk_yazi}\n\n**{a_dep}:**\n{dep_sk_yazi}"
+            elif any(k in s_low for k in ["korner", "köşe"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} - {a_dep}** Korner Analizi:\n\n"
                     f"• **Beklenen Toplam Korner:** **{a_s['toplam_korner_ort']} Korner** (Ev: {a_s['ev_korner_ort']} | Dep: {a_s['dep_korner_ort']})\n"
@@ -705,13 +729,13 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Hava Durumu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
             else:
                 cevap = (
-                    f"{dosya_notu}**{a_ev} vs {a_dep}** 3+ Gol, Korner & İY/MS Özeti:\n\n"
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** Güncel Kadro, Hakem & 3+ Gol Özeti:\n\n"
                     f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **10+ Korner (9.5 ÜST):** %{a_s['korner_95_ust']:.1f}\n"
                     f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
                     f"• **Hava & Hakem:** {a_s['hava_durum']} • {a_s['hakem_ad']}"
                 )
         else:
-            cevap = f"{dosya_notu}Listeden bir maç seçersen 10+ korner tahminlerini, İlk Yarı / Maç Sonu skorlarını ve 3+ gol analizini senin için hemen yorumlayabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen Güncel/Eski İlk 11 kadrolarını, sakat/cezalı golcüleri, hakem yönetimini ve 3+ gol analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
