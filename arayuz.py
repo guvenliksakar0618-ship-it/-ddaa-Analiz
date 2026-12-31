@@ -185,18 +185,18 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
     </div>
     """, unsafe_allow_html=True)
 
-st.markdown("## ⚽ **FutXG** — Yapay Zeka Maç Analiz & Canlı Baskı Sistemi")
+st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & Yapay Zeka Maç Analiz Sistemi")
 
 bugun_tr = (datetime.utcnow() + timedelta(hours=3)).date()
 col_ust1, col_ust2 = st.columns([1, 2])
 with col_ust1:
     secilen_tarih = st.date_input("📅 Tarih Seçin (Günlük Otomatik Güncel):", bugun_tr)
 with col_ust2:
-    arama_kelime = st.text_input("🔍 Lig veya Takım Ara (Örn: İngiltere, Portekiz, Türkiye, İspanya):", "").strip().lower()
+    arama_kelime = st.text_input("🔍 Nesine Bülteninde Lig veya Takım Ara (Örn: İngiltere, Portekiz, Türkiye):", "").strip().lower()
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 
-with st.spinner("Güncel futbol bülteni yükleniyor..."):
+with st.spinner("Nesine güncel futbol bülteni yükleniyor..."):
     tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
 
 tum_maclar = [
@@ -223,7 +223,7 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
 ])
 with sekme1:
     if not baslamamis_maclar:
-        st.info("Bu tarihte henüz başlamamış maç bulunmuyor.")
+        st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
     else:
         secenekler = {}
         for m in baslamamis_maclar:
@@ -232,7 +232,7 @@ with sekme1:
             etiket = f"[🕒 {saat_tr}] {m['name']} ({l_ad})" if l_ad else f"[🕒 {saat_tr}] {m['name']}"
             secenekler[etiket] = m
 
-        secim = st.selectbox(f"⚽ Başlamamış Maç Seçin ({len(baslamamis_maclar)} Maç):", list(secenekler.keys()))
+        secim = st.selectbox(f"🟡 Nesine Bülteninden Maç Seçin ({len(baslamamis_maclar)} Maç):", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
@@ -421,7 +421,7 @@ with sekme1:
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 with sekme2:
-    st.markdown("### 🎫 GünLük Banko 4 Lü Kombine (İlk Yarı 1.5 ÜST Özel)")
+    st.markdown("### 🎫 GünLük Banko 4 Lü Kombine (Nesine İlk Yarı 1.5 ÜST Özel)")
     st.caption("🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Premier Lig • 🏴󠁧󠁢󠁥󠁮󠁧󠁿 İngiltere Championship • 🇵🇹 Portekiz Premier Lig • 🇹🇷 Türkiye Süper Lig (Yüksek Olasılıklı İY 1.5 ÜST Seçkisi)")
     su_an_tr = datetime.utcnow() + timedelta(hours=3)
     saat_10_gecti = su_an_tr.hour >= 10 or secilen_tarih.strftime("%Y%m%d") != su_an_tr.strftime("%Y%m%d")
@@ -466,9 +466,9 @@ with sekme2:
             secilen_4lu.extend(gun_ici_iy15_yedekler[:(4 - len(secilen_4lu))])
 
         if not secilen_4lu:
-            st.info("Bu tarihte İngiltere Premier Lig, İngiltere Championship, Portekiz Premier Lig veya Türkiye Süper Lig bülteninde İlk Yarı 1.5 ÜST için uygun maç bulunamadı.")
+            st.info("Bu tarihte Nesine bülteninde İngiltere Premier Lig, İngiltere Championship, Portekiz Premier Lig veya Türkiye Süper Lig için İlk Yarı 1.5 ÜST uygun maç bulunamadı.")
         else:
-            st.success(f"✅ Sabah 10:00 Elit Lig Taraması Tamamlandı • **İlk Yarı 1.5 ÜST** gelme olasılığı en yüksek **{len(secilen_4lu)} Banko Maç** seçildi:")
+            st.success(f"✅ Sabah 10:00 Nesine Elit Lig Taraması Tamamlandı • **İlk Yarı 1.5 ÜST** gelme olasılığı en yüksek **{len(secilen_4lu)} Banko Maç** seçildi:")
             for idx, (iy15_p, saat_m, m_obj, an_obj) in enumerate(secilen_4lu, 1):
                 lig_k = (m_obj.get("league") or {}).get("name", "Elit Lig")
                 st.markdown(f"""
@@ -489,12 +489,12 @@ with sekme2:
                 </div>
                 """, unsafe_allow_html=True)
 with sekme3:
-    st.subheader("🔴 Canlı Oynanan Maçlar & Baskı Durumu")
+    st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
     if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
         st.rerun()
 
     if not canli_maclar:
-        st.info("Şu an canlı oynanan maç bulunmuyor.")
+        st.info("Şu an Nesine bülteninde canlı oynanan maç bulunmuyor.")
     else:
         for cm in canli_maclar:
             c_comp = cm["competitions"][0]
@@ -510,7 +510,7 @@ with sekme3:
             canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
 
 with sekme4:
-    st.subheader("🏁 SONUÇLANAN FUTBOL MAÇLARI")
+    st.subheader("🏁 SONUÇLANAN FUTBOL MAÇLARI (Nesine Bülteni)")
     if not biten_maclar:
         st.info("Bu tarihte henüz sonuçlanmış futbol maçı bulunmuyor.")
     else:
@@ -620,3 +620,4 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
+
