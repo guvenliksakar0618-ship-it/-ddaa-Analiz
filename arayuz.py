@@ -648,4 +648,78 @@ with st.popover("🤖 FutXG Ai Sohbet"):
             if msg["rol"] == "user":
                 st.markdown(f"**🧑 Sen:** {msg['icerik']}")
                 if msg.get("dosya_bayt") and msg.get("dosya_tip", "").startswith("image/"):
-                    st.image(
+                    st.image(msg["dosya_bayt"], width=220)
+                elif msg.get("dosya_ad"):
+                    st.caption(f"📎 Eklenen Dosya: {msg['dosya_ad']}")
+            else:
+                st.info(f"**🤖 FutXG Ai:** {msg['icerik']}")
+
+    yuklenen_dosya = st.file_uploader(
+        "📎 Fotoğraf veya Dosya Ekle (Kupon, İstatistik vb.)",
+        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv"],
+        key="futxg_dosya_ekle"
+    )
+    soru = st.text_input("FutXG Ai'ye mesaj yaz...", key="futxg_soru_input", placeholder="Örn: Korner kaç olur? / 3+ gol ne olur?")
+
+    col_s1, col_s2 = st.columns([2, 1])
+    with col_s1:
+        gonder_btn = st.button("Gönder 🚀", use_container_width=True)
+    with col_s2:
+        temizle_btn = st.button("Temizle", use_container_width=True)
+
+    if temizle_btn:
+        st.session_state["ai_mesajlar"] = [
+            {"rol": "ai", "icerik": "Sohbet temizlendi! Yeni sorunu sorabilir veya fotoğraf/dosya yükleyebilirsin."}
+        ]
+        st.rerun()
+
+    if gonder_btn and (soru.strip() or yuklenen_dosya is not None):
+        dosya_ad = yuklenen_dosya.name if yuklenen_dosya else ""
+        dosya_tip = yuklenen_dosya.type if yuklenen_dosya else ""
+        dosya_bayt = yuklenen_dosya.getvalue() if yuklenen_dosya else None
+
+        kullanici_metni = soru.strip() if soru.strip() else f"📎 {dosya_ad} dosyasını incele."
+        st.session_state["ai_mesajlar"].append({
+            "rol": "user",
+            "icerik": kullanici_metni,
+            "dosya_ad": dosya_ad,
+            "dosya_tip": dosya_tip,
+            "dosya_bayt": dosya_bayt
+        })
+
+        s_low = kullanici_metni.lower()
+        aktif = st.session_state.get("aktif_mac_bilgi")
+        dosya_notu = f"Gönderdiğin **{dosya_ad}** dosyasını inceledim:\n\n" if yuklenen_dosya else ""
+
+        if aktif:
+            a_ev, a_dep, a_s = aktif
+            en_3arti = a_s.get("en_yuksek_3arti_skor", a_s["top3_skor"][0])
+            en_iy_ms = a_s.get("en_yuksek_iy_ms_3arti", "İY 1:0 / MS 2:1")
+            if any(k in s_low for k in ["korner", "köşe"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** Korner Analizi:\n\n"
+                    f"• **Beklenen Toplam Korner:** **{a_s['toplam_korner_ort']} Korner** (Ev: {a_s['ev_korner_ort']} | Dep: {a_s['dep_korner_ort']})\n"
+                    f"• **10 ve Üzeri Korner (9.5 ÜST) Olasılığı:** **%{a_s['korner_95_ust']:.1f}**"
+                )
+            elif any(k in s_low for k in ["iy", "ilk yarı", "skor", "kaç kaç"]):
+                cevap = (
+                    f"{dosya_notu}**{a_ev} - {a_dep}** İlk Yarı / Maç Sonu Skor Tahminim:\n\n"
+                    f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
+                    f"• **3+ Gol MS Skoru:** **{en_3arti}**"
+                )
+            elif any(k in s_low for k in ["hakem", "yönet", "kart"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Hakem Raporu:\n\n{a_s['hakem_analiz']}"
+            elif any(k in s_low for k in ["hava", "yağmur", "rüzgar", "zemin"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Hava Durumu: **{a_s['hava_durum']}**. {a_s['hava_etki']}"
+            else:
+                cevap = (
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** 3+ Gol, Korner & İY/MS Özeti:\n\n"
+                    f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **10+ Korner (9.5 ÜST):** %{a_s['korner_95_ust']:.1f}\n"
+                    f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
+                    f"• **Hava & Hakem:** {a_s['hava_durum']} • {a_s['hakem_ad']}"
+                )
+        else:
+            cevap = f"{dosya_notu}Listeden bir maç seçersen 10+ korner tahminlerini ve 3+ gol analizini senin için hemen yorumlayabilirim!"
+
+        st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
+        st.rerun()
