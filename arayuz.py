@@ -336,39 +336,52 @@ with sekme1:
         </div>
         """, unsafe_allow_html=True)
 
+        dusen_html = (
+            "<br>".join([f"<div style='margin:4px 0;'>{x}</div>" for x in sonuc["dusen_yazilar"]])
+            if sonuc["dusen_yazilar"]
+            else "<div style='margin:4px 0;'>• Şu an düşüşte olan bir maç sonu oranı bulunmuyor.</div>"
+        )
+        yukselen_html = (
+            "<br>".join([f"<div style='margin:4px 0;'>{x}</div>" for x in sonuc["yukselen_yazilar"]])
+            if sonuc["yukselen_yazilar"]
+            else "<div style='margin:4px 0;'>• Şu an yükselişte olan bir maç sonu oranı bulunmuyor.</div>"
+        )
+        sabit_html = (
+            f"<div style='font-size:12px; color:#64748b; margin-top:10px;'>{' • '.join(sonuc['sabit_yazilar'])}</div>"
+            if sonuc["sabit_yazilar"]
+            else ""
+        )
+
         st.markdown(f"""
         <div class="oran-kart">
             <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:10px;">
                 🟡 NESİNE GÜNCEL ORANLARI
             </div>
             <div style="font-size:15px; color:#1e293b; line-height:1.8;">
-- <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
-- <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
-- <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
+                • <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
+                • <b>Beraberlik (MS 0) Oranı:</b> <span style="color:#d97706; font-weight:900;">{sonuc['o0']:.2f}</span><br>
+                • <b>Maç Sonucu 2 ({dep} Kazanır) Oranı:</b> <span style="color:#dc2626; font-weight:900;">{sonuc['o2']:.2f}</span>
             </div>
             <div style="font-size:11px; color:#64748b; margin-top:6px;">Kaynak: {sonuc['oran_kaynak']}</div>
+
+            <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;">
+
+            <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:12px;">
+                📊 Nesine Anlık Düşen ve Yükselen Oranlar (Yazılı Rapor)
+            </div>
+            <div style="display:flex; gap:20px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:240px;">
+                    <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">📉 Düşen Oranlar</div>
+                    <div style="font-size:14px; color:#1e293b;">{dusen_html}</div>
+                </div>
+                <div style="flex:1; min-width:240px;">
+                    <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">📈 Yükselen Oranlar</div>
+                    <div style="font-size:14px; color:#1e293b;">{yukselen_html}</div>
+                </div>
+            </div>
+            {sabit_html}
         </div>
         """, unsafe_allow_html=True)
-
-        with st.container(border=True):
-            st.markdown("#### 📊 Nesine Anlık Düşen ve Yükselen Oranlar (Yazılı Rapor)")
-            col_dy1, col_dy2 = st.columns(2)
-            with col_dy1:
-                st.markdown("**📉 Düşen Oranlar**")
-                if sonuc["dusen_yazilar"]:
-                    for d_yazi in sonuc["dusen_yazilar"]:
-                        st.write(d_yazi)
-                else:
-                    st.write("• Şu an düşüşte olan bir maç sonu oranı bulunmuyor.")
-            with col_dy2:
-                st.markdown("**📈 Yükselen Oranlar**")
-                if sonuc["yukselen_yazilar"]:
-                    for y_yazi in sonuc["yukselen_yazilar"]:
-                        st.write(y_yazi)
-                else:
-                    st.write("• Şu an yükselişte olan bir maç sonu oranı bulunmuyor.")
-            if sonuc["sabit_yazilar"]:
-                st.caption(" • ".join(sonuc["sabit_yazilar"]))
 
         st.markdown("#### 🔥 En Az 3 Gol ve Üzeri (Bol Gollü Maç) Olasılık Paneli")
         g3c1, g3c2, g3c3, g3c4 = st.columns(4)
