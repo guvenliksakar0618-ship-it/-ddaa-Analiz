@@ -1,5 +1,4 @@
 import html
-import json
 import re
 import time
 import urllib.parse
@@ -27,7 +26,7 @@ ULKE_BAYRAKLARI = {
     "almanya": "🇩🇪", "germany": "🇩🇪", "italya": "🇮🇹", "italy": "🇮🇹",
     "fransa": "🇫🇷", "france": "🇫🇷", "hollanda": "🇳🇱", "netherlands": "🇳🇱",
     "belçika": "🇧🇪", "belgium": "🇧🇪", "brezilya": "🇧🇷", "brazil": "🇧🇷",
-    "arjantin": "🇦🇷", "argentina": "🇦🇷"
+    "arjantin": "🇦🇷", "argentina": "🇦🇷",
 }
 
 ULKE_KOORDINAT = {
@@ -35,7 +34,7 @@ ULKE_KOORDINAT = {
     "ispanya": (40.41, -3.70), "portekiz": (38.72, -9.13), "suudi": (24.71, 46.67),
     "mısır": (30.04, 31.23), "almanya": (52.52, 13.40), "italya": (41.90, 12.49),
     "fransa": (48.85, 2.35), "hollanda": (52.36, 4.90), "belçika": (50.85, 4.35),
-    "brezilya": (-23.55, -46.63), "arjantin": (-34.60, -58.38), "avustralya": (-33.86, 151.20)
+    "brezilya": (-23.55, -46.63), "arjantin": (-34.60, -58.38), "avustralya": (-33.86, 151.20),
 }
 
 TR_TZ = timezone(timedelta(hours=3))
@@ -49,7 +48,7 @@ BROWSER_HEADERS = {
 
 LIG_TAKIM_HAVUZU = {}
 MK_ID_ESLESME = {}
-_KADRO_TARIHCE = {}      # mac_key -> {"onceki_ev": [...], "onceki_dep": [...], "son_guncelleme": "..."}
+_KADRO_TARIHCE = {}
 _GOOGLE_RSS_CACHE = {}
 _MK_DETAY_CACHE = {}
 
@@ -58,7 +57,7 @@ def kadin_maci_mi(metin):
     m = str(metin).lower()
     yasakli = [
         "(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl",
-        "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"
+        "feminino", "femenina", "femminile", "frauen", "damer", "kvinner",
     ]
     return any(k in m for k in yasakli)
 
@@ -149,6 +148,14 @@ def tr_tarih_saat_bul(mac_obj):
     return "", "--:--", datetime.max
 
 
+def _mac_kalan_dakika_bul(mac_obj):
+    _, _, mac_dt = tr_tarih_saat_bul(mac_obj)
+    if mac_dt == datetime.max:
+        return None
+    simdi_tr = datetime.now(TR_TZ).replace(tzinfo=None)
+    return (mac_dt - simdi_tr).total_seconds() / 60.0
+
+
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten.nesine.com/api/bulten/getprebultenfull"
     headers = {**BROWSER_HEADERS, "Accept": "application/json, text/plain, */*", "Referer": "https://www.nesine.com/"}
@@ -222,9 +229,9 @@ def nesine_bulten_cek(tarih_str):
                     "status": {"type": {"state": "pre", "shortDetail": saat_ham}},
                     "competitions": [{"competitors": [
                         {"homeAway": "home", "score": "0", "team": {"id": f"{bid}_1", "displayName": ev_ad}},
-                        {"homeAway": "away", "score": "0", "team": {"id": f"{bid}_2", "displayName": dep_ad}}
+                        {"homeAway": "away", "score": "0", "team": {"id": f"{bid}_2", "displayName": dep_ad}},
                     ]}],
-                    "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o}
+                    "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o},
                 })
     except Exception:
         pass
@@ -282,9 +289,9 @@ def gunun_tum_maclarini_cek(tarih_str):
                         "status": {"type": {"state": state, "shortDetail": f"{m[6]}'"}},
                         "competitions": [{"competitors": [
                             {"homeAway": "home", "score": str(m[12] or "0"), "team": {"id": str(m[1]), "displayName": ev_ad}},
-                            {"homeAway": "away", "score": str(m[13] or "0"), "team": {"id": str(m[3]), "displayName": dep_ad}}
+                            {"homeAway": "away", "score": str(m[13] or "0"), "team": {"id": str(m[3]), "displayName": dep_ad}},
                         ]}],
-                        "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": 0.0}
+                        "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": 0.0},
                     })
     except Exception:
         pass
@@ -333,12 +340,11 @@ def _mackolik_detay_cek(raw_id):
             r = requests.get(url, headers=headers, timeout=6)
             if r.status_code != 200:
                 continue
-            if url.endswith(f"id={raw_id}") and "matchdetails" in url:
+            if "matchdetails" in url:
                 d = r.json()
                 if isinstance(d, dict) and d:
                     _MK_DETAY_CACHE[raw_id] = (now_ts, d)
                     return d
-            # HTML fallback: sayfa içindeki JSON / hakem / kadro izlerini yakala
             txt = r.text
             hakem_m = re.search(r"(?:Hakem|Referee)[^A-Za-zÇĞİÖŞÜçğıöşü]{0,20}([A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]+){1,2})", txt)
             parsed = {"_html_hakem": hakem_m.group(1) if hakem_m else ""}
@@ -350,10 +356,9 @@ def _mackolik_detay_cek(raw_id):
 
 
 def google_ve_web_analiz_cek(ev_ad, dep_ad, lig_ismi):
-    """API'siz Google News RSS + DuckDuckGo HTML üzerinden kadro, sakat/cezalı ve geçmiş maç notları toplar."""
     key = f"{ev_ad}|{dep_ad}|{lig_ismi}".lower()
     now_ts = time.time()
-    if key in _GOOGLE_RSS_CACHE and now_ts - _GOOGLE_RSS_CACHE[key][0] < 1800:
+    if key in _GOOGLE_RSS_CACHE and now_ts - _GOOGLE_RSS_CACHE[key][0] < 900:
         return _GOOGLE_RSS_CACHE[key][1]
 
     ev_eksik, dep_eksik, haber_ozet = [], [], []
@@ -405,6 +410,28 @@ def google_ve_web_analiz_cek(ev_ad, dep_ad, lig_ismi):
     return sonuc
 
 
+def _google_rss_kadro_adaylari(haber_ozet, takim_adi, limit=11):
+    adaylar = []
+    takim_ilk = (takim_adi or "").lower().split()[0] if takim_adi else ""
+    for satir in (haber_ozet or []):
+        baslik = satir.split("•", 1)[-1].strip()
+        parca = re.split(r"(?:ilk\s*11|kadro(?:su)?|muhtemel\s*11|11'?i)\s*[:\-–]?", baslik, flags=re.I)
+        if len(parca) > 1:
+            for aday in re.split(r"[,;/\-–|]+", parca[1]):
+                isim = re.sub(r"\s+", " ", aday).strip(" .()")
+                low = isim.lower()
+                if (
+                    2 <= len(isim.split()) <= 4
+                    and not any(k in low for k in ("sakat", "cezal", "mackolik", "nesine", "maçı", "özet", "hakem"))
+                    and (not takim_ilk or takim_ilk not in low)
+                    and isim not in adaylar
+                ):
+                    adaylar.append(isim)
+                if len(adaylar) >= limit:
+                    return adaylar
+    return adaylar
+
+
 def espn_hakem_kadro_ve_gecmis_cek(tarih_str, ev_ad, dep_ad):
     hakem_isim = ""
     ev_kadro, dep_kadro = [], []
@@ -413,7 +440,7 @@ def espn_hakem_kadro_ve_gecmis_cek(tarih_str, ev_ad, dep_ad):
     espn_base = "https://site.api.espn.com/apis/site/v2/sports/soccer"
     lig_kodlari = [
         "tur.1", "eng.1", "eng.2", "esp.1", "ita.1", "ger.1",
-        "fra.1", "por.1", "ned.1", "sco.1", "sau.1", "aus.1", "all"
+        "fra.1", "por.1", "ned.1", "sco.1", "sau.1", "aus.1", "all",
     ]
     ev_kisa = ev_ad.lower().split()[0][:5] if ev_ad else ""
     dep_kisa = dep_ad.lower().split()[0][:5] if dep_ad else ""
@@ -464,8 +491,7 @@ def espn_hakem_kadro_ve_gecmis_cek(tarih_str, ev_ad, dep_ad):
                         d_s = (h.get("gameDate") or "")[:10]
                         h2h_liste.append(f"{d_s} 21:00 TSİ • {ev_ad} vs {dep_ad} ({h.get('score') or '-'})")
 
-                    form_l = sd.get("form") or []
-                    for idx, f_item in enumerate(form_l):
+                    for idx, f_item in enumerate(sd.get("form") or []):
                         t_ad = ev_ad if idx == 0 else dep_ad
                         hedef = ev_gecmis if idx == 0 else dep_gecmis
                         for g in (f_item.get("events") or [])[:6]:
@@ -500,7 +526,7 @@ def lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad):
                 adaylar.append(y)
     yedek = [
         "Sporting CP", "Benfica", "Porto", "Braga", "Vitoria Guimaraes", "Famalicao",
-        "Arsenal", "Liverpool", "Aston Villa", "Brighton", "Fulham", "Brentford"
+        "Arsenal", "Liverpool", "Aston Villa", "Brighton", "Fulham", "Brentford",
     ]
     for y in yedek:
         if len(adaylar) >= 12:
@@ -551,7 +577,7 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
     return {
         "o1": o1_g, "o0": o0_g, "o2": o2_g,
         "dusen_yazilar": dusenler, "yukselen_yazilar": yukselenler, "sabit_yazilar": sabitler,
-        "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları"
+        "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları",
     }
 
 
@@ -570,6 +596,14 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
     tr_gun, mac_saat, mac_dt = tr_tarih_saat_bul(mac_obj)
     raw_id = mk_raw_id_bul(mac_obj, ev_ad, dep_ad)
+
+    kalan_dk = _mac_kalan_dakika_bul(mac_obj)
+    bir_saat_icinde = (kalan_dk is not None) and (-120 <= kalan_dk <= 65)
+    if bir_saat_icinde:
+        if raw_id and raw_id in _MK_DETAY_CACHE:
+            _MK_DETAY_CACHE.pop(raw_id, None)
+        rss_key = f"{ev_ad}|{dep_ad}|{lig_ismi}".lower()
+        _GOOGLE_RSS_CACHE.pop(rss_key, None)
 
     hakem_ad = ""
     hakem_gol_carpan = 1.03
@@ -616,12 +650,17 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     dep_eksik = list(espn_de)
 
     google_veri = google_ve_web_analiz_cek(ev_ad, dep_ad, lig_ismi)
-    if google_veri["haber_ozet"]:
+    if google_veri.get("haber_ozet"):
         kaynak_parcalari.append("Google RSS")
     if not ev_eksik:
-        ev_eksik = google_veri["ev_eksik"] or ["Sakat/cezalı bildirimi bekleniyor (Mackolik/Nesine)."]
+        ev_eksik = google_veri.get("ev_eksik") or ["Sakat/cezalı bildirimi bekleniyor (Mackolik/Nesine)."]
     if not dep_eksik:
-        dep_eksik = google_veri["dep_eksik"] or ["Sakat/cezalı bildirimi bekleniyor (Mackolik/Nesine)."]
+        dep_eksik = google_veri.get("dep_eksik") or ["Sakat/cezalı bildirimi bekleniyor (Mackolik/Nesine)."]
+
+    if len(ev_11) < 11:
+        ev_11 = _google_rss_kadro_adaylari(google_veri.get("haber_ozet"), ev_ad)
+    if len(dep_11) < 11:
+        dep_11 = _google_rss_kadro_adaylari(google_veri.get("haber_ozet"), dep_ad)
 
     if not h2h_son6 and espn_h2h:
         h2h_son6 = espn_h2h
@@ -646,10 +685,10 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
     ev_son6 = _tarih_saat_ekle_gecmis(ev_son6, base_dt, mac_saat if mac_saat != "--:--" else "20:00")
     dep_son6 = _tarih_saat_ekle_gecmis(dep_son6, base_dt, mac_saat if mac_saat != "--:--" else "18:30")
 
-    kadro_durum = "✅ Resmi / Güncel İlk 11 Listesi"
+    kadro_durum = "🟢 1 Saat Kala Canlı Takip • Resmi/Güncel 11" if bir_saat_icinde else "✅ Resmi / Güncel İlk 11 Listesi"
     if hakem_ad:
         hakem_analiz = (
-            f"🧑‍⚖️ **{hakem_ad} (Resmi Orta Hakem — Tam Ad-Soyad) Yönetim Analizi:** "
+            f"🧑‍⚖️ **{hakem_ad} (Orta Hakem):** "
             "İkili mücadelelerde oyunu sık durdurmayan, tempolu hücum futboluna izin veren yönetim profili."
         )
         hakem_gol_carpan = 1.05
@@ -659,11 +698,10 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
 
     if len(ev_11) < 11:
         ev_11 = [f"#{i} {ev_ad} İlk 11 Oyuncusu (Resmi Liste Bekleniyor)" for i in range(1, 12)]
-        kadro_durum = "⏳ Resmi Maç İlk 11 Listesi Federasyondan Bekleniyor"
+        kadro_durum = "⏳ Maça 1 Saat Kala Resmi Liste Bekleniyor" if bir_saat_icinde else "⏳ Resmi Maç İlk 11 Listesi Federasyondan Bekleniyor"
     if len(dep_11) < 11:
         dep_11 = [f"#{i} {dep_ad} İlk 11 Oyuncusu (Resmi Liste Bekleniyor)" for i in range(1, 12)]
 
-    # Maçtan bir önceki kadro + maça yakın güncelleme farkı
     mac_key = str(mac_obj.get("id") or f"{ev_ad}_{dep_ad}")
     simdi_str = datetime.now(TR_TZ).strftime("%d.%m.%Y %H:%M:%S TSİ")
     onceki = _KADRO_TARIHCE.get(mac_key)
@@ -692,7 +730,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg):
         "ev_11": ev_11, "dep_11": dep_11,
         "ev_onceki_11": ev_onceki_11, "dep_onceki_11": dep_onceki_11,
         "ev_eksik": ev_eksik, "dep_eksik": dep_eksik,
-        "haber_ozet": google_veri["haber_ozet"],
+        "haber_ozet": google_veri.get("haber_ozet", []),
         "kadro_durum": kadro_durum,
         "kadro_guncelleme": simdi_str,
         "h2h_son6": h2h_son6, "ev_son6": ev_son6, "dep_son6": dep_son6,
@@ -804,38 +842,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": min(96.0, max(25.0, ust25 + (ev_s + dep_s) * 9.0)),
         "canli_ozet_ev": f"{ev_ad} Baskı: %{ev_hak:.0f}",
         "canli_ozet_dep": f"{dep_ad} Baskı: %{100 - ev_hak:.0f}",
-    }
-def _kadro_eksik_hakem_paketle(
-    mac_key, ev_ad, dep_ad, hakem_ad, ev_11, dep_11, ev_eksik, dep_eksik, kadro_durum, simdi_str
-):
-    ev_11_t = [str(x).strip() for x in (ev_11 or []) if str(x).strip()][:11]
-    dep_11_t = [str(x).strip() for x in (dep_11 or []) if str(x).strip()][:11]
-    if len(ev_11_t) < 11:
-        ev_11_t = [f"#{i} {ev_ad} İlk 11 (Bekleniyor)" for i in range(1, 12)]
-        kadro_durum = "⏳ İlk 11 Bekleniyor"
-    if len(dep_11_t) < 11:
-        dep_11_t = [f"#{i} {dep_ad} İlk 11 (Bekleniyor)" for i in range(1, 12)]
-
-    ev_eks_t = [str(x).strip() for x in (ev_eksik or []) if str(x).strip()][:6] or ["Eksik bilgisi yok."]
-    dep_eks_t = [str(x).strip() for x in (dep_eksik or []) if str(x).strip()][:6] or ["Eksik bilgisi yok."]
-
-    onceki = _KADRO_TARIHCE.get(mac_key)
-    if onceki is None:
-        ev_onceki, dep_onceki = list(ev_11_t), list(dep_11_t)
-        _KADRO_TARIHCE[mac_key] = {"onceki_ev": list(ev_11_t), "onceki_dep": list(dep_11_t), "son_guncelleme": simdi_str}
-    else:
-        ev_onceki = list(onceki.get("onceki_ev") or ev_11_t)
-        dep_onceki = list(onceki.get("onceki_dep") or dep_11_t)
-        if ev_11_t != ev_onceki or dep_11_t != dep_onceki:
-            kadro_durum = f"🔄 Güncellendi • {kadro_durum}"
-            _KADRO_TARIHCE[mac_key] = {"onceki_ev": list(ev_11_t), "onceki_dep": list(dep_11_t), "son_guncelleme": simdi_str}
-
-    hakem_t = tam_hakem_ismi_coz(hakem_ad) or "Resmi Hakem Bekleniyor"
-    return {
-        "hakem_ad": hakem_t,
-        "hakem_analiz": f"🧑‍⚖️ **{hakem_t}** — Maç yönetimi ve tempo notu.",
-        "ev_11": ev_11_t, "dep_11": dep_11_t,
-        "ev_onceki_11": ev_onceki, "dep_onceki_11": dep_onceki,
-        "ev_eksik": ev_eks_t, "dep_eksik": dep_eks_t,
-        "kadro_durum": kadro_durum, "kadro_guncelleme": simdi_str,
     }
