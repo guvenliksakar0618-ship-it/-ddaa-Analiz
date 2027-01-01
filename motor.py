@@ -24,6 +24,7 @@ ULKE_BAYRAKLARI = {
     "belçika": "🇧🇪", "belgium": "🇧🇪", "brezilya": "🇧🇷", "brazil": "🇧🇷",
     "arjantin": "🇦🇷", "argentina": "🇦🇷"
 }
+
 ULKE_KOORDINAT = {
     "türkiye": (41.01, 28.97), "ingiltere": (51.50, -0.12), "iskoçya": (55.86, -4.25),
     "ispanya": (40.41, -3.70), "portekiz": (38.72, -9.13), "suudi": (24.71, 46.67),
@@ -73,6 +74,7 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00", kalan_dk=120):
             precs = hourly.get("precipitation", [])
             winds = hourly.get("wind_speed_10m", [])
             codes = hourly.get("weather_code", [])
+
             if len(temps) > hedef_saat:
                 sicaklik, yagis, ruzgar, kod = temps[hedef_saat], precs[hedef_saat], winds[hedef_saat], codes[hedef_saat]
             else:
@@ -94,6 +96,7 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00", kalan_dk=120):
     except Exception:
         pass
     return "⛅ Güncel Meteoroloji (15°C | Rüzgar: 11 km/s | Nem: %60)", f"{zaman_etiketi} — Hava ve saha zemini normal maç temposu için uygun.", 1.02
+
 def arma_olustur(takim_adi, renk_hex):
     temiz = takim_adi.strip()
     harfler = "".join([k[0] for k in temiz.split()[:2]]).upper() if temiz else "FC"
@@ -123,6 +126,7 @@ def nesine_bulten_cek(tarih_str):
     }
     mac_listesi = []
     eklenen_idler = set()
+
     try:
         res = requests.get(ns_api, headers=headers, timeout=8)
         if res.status_code == 200:
@@ -385,6 +389,7 @@ def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
         except Exception:
             pass
     return ""
+
 def espn_hakem_kadro_ve_sakat_cek(tarih_str, ev_ad, dep_ad):
     espn_base = "https://site.api." + "espn" + ".com/apis/site/v2/sports/soccer"
     lig_kodlari = ["aus.1", "eng.1", "eng.2", "tur.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "all"]
@@ -508,6 +513,7 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
         "dusen_yazilar": dusenler, "yukselen_yazilar": yukselenler, "sabit_yazilar": sabitler,
         "oran_kaynak": "Nesine Resmi Güncel Bülten Oranları"
     }
+
 def tam_hakem_ismi_coz(ham_isim):
     temiz = str(ham_isim or "").strip()
     if not temiz:
@@ -647,6 +653,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120,
                     canli_isabet_dep = int(st_d.get("so2", 0) or 0)
                     canli_korner_ev = int(st_d.get("c1", 0) or 0)
                     canli_korner_dep = int(st_d.get("c2", 0) or 0)
+
                 l1 = d.get("l1") or d.get("lineup1") or d.get("homeLineup") or []
                 l2 = d.get("l2") or d.get("lineup2") or d.get("awayLineup") or []
                 if isinstance(l1, list) and len(l1) >= 11:
@@ -919,6 +926,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     else:
         hava_durum, hava_etki, hava_carpan = hava_durumu_analiz_cek(lig_ismi, mac_saat, kalan_dk_baslangic)
         detay = detayli_mac_ve_son6_cek(mac, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk_baslangic, canli_hafif=False)
+
     toplam_kalibre_carpan = hava_carpan * detay["hakem_gol_carpan"]
     if detay["son6_ust_orani"] >= 60.0:
         toplam_kalibre_carpan *= 1.05
@@ -1020,6 +1028,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     iy_ms_3arti_liste = [x for x in iy_ms_liste if x[1] >= 3]
     en_yuksek_iy_ms_3arti = f"{iy_ms_3arti_liste[0][2]} (%{iy_ms_3arti_liste[0][0]*100:.2f})"
     top_iy_ms_3arti_skorlar = [f"{x[2]} (%{x[0]*100:.2f})" for x in iy_ms_3arti_liste[:5]]
+
     iy_05_ust = 100 - (iy_m[0][0] * 100)
     iy_15_ust = (1 - sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d <= 1)) * 100
     iy_25_ust = sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d >= 3) * 100
@@ -1052,6 +1061,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     korner_95_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(10))) * 100
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
+
     bol_gollu_havuz = [
         ("MS 2.5 ÜST (En Az 3 Gol)", ust25, 1.35, f"İlk 11, sakat/cezalı raporu, hakem yönetimi, hava durumu ve son 6 maç (%{detay['son6_ust_orani']:.0f} 3+ gol) verilerine göre en az 3 gol bekleniyor."),
         ("MS 3.5 ÜST (En Az 4 Gol)", ust35, 1.48, f"Yüksek hücum temposu ({ev_xg + dep_xg:.2f} xG) ve son 6 maç gol ortalamaları 4+ gole işaret ediyor."),
@@ -1120,6 +1130,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi,
         detay["hakem_ad"], kalan_toplam_xg
     )
+
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
         "ev_logo": ev_logo, "dep_logo": dep_logo,
@@ -1172,81 +1183,81 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-def lig_puan_durumu_cek(mac_obj, ev_ad, dep_ad, o1=2.10, o2=3.10):
-raw_id = mk_raw_id_bul(mac_obj, ev_ad, dep_ad)
-ev_bilgi = {"sira": "-", "puan": "-", "mac": "-", "averaj": "-"}
-dep_bilgi = {"sira": "-", "puan": "-", "mac": "-", "averaj": "-"}
-tablo_satirlar = []
 
-if raw_id:
-    mk_st_host = "https://vd." + "mackolik" + ".com"
-    mk_st_ref = "https://www." + "mackolik" + ".com/"
-    try:
-        res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3.5)
-        if res.status_code == 200:
-            d = res.json()
-            st_list = d.get("standings") or d.get("table") or d.get("puanDurumu") or []
-            if isinstance(st_list, list):
-                for idx_s, row in enumerate(st_list, 1):
-                    if isinstance(row, list) and len(row) >= 6:
-                        t_ad = str(row[1]).strip()
-                        sira_v = str(row[0]) if str(row[0]).isdigit() else str(idx_s)
-                        oyn_v = str(row[2])
-                        av_v = str(row[5]) if len(row) > 6 else "0"
-                        puan_v = str(row[-1])
-                        tablo_satirlar.append({"Sıra": sira_v, "Takım": t_ad, "O": oyn_v, "Av": av_v, "Puan": puan_v})
-                        if ev_ad.lower()[:5] in t_ad.lower():
-                            ev_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
-                        if dep_ad.lower()[:5] in t_ad.lower():
-                            dep_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
-                    elif isinstance(row, dict):
-                        t_ad = str(row.get("name") or row.get("teamName") or "").strip()
-                        sira_v = str(row.get("rank") or row.get("pos") or idx_s)
-                        oyn_v = str(row.get("played") or row.get("p") or "-")
-                        av_v = str(row.get("gd") or row.get("av") or "0")
-                        puan_v = str(row.get("points") or row.get("pts") or "-")
-                        if t_ad:
+def lig_puan_durumu_cek(mac_obj, ev_ad, dep_ad, o1=2.10, o2=3.10):
+    raw_id = mk_raw_id_bul(mac_obj, ev_ad, dep_ad)
+    ev_bilgi = {"sira": "-", "puan": "-", "mac": "-", "averaj": "-"}
+    dep_bilgi = {"sira": "-", "puan": "-", "mac": "-", "averaj": "-"}
+    tablo_satirlar = []
+
+    if raw_id:
+        mk_st_host = "https://vd." + "mackolik" + ".com"
+        mk_st_ref = "https://www." + "mackolik" + ".com/"
+        try:
+            res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3.5)
+            if res.status_code == 200:
+                d = res.json()
+                st_list = d.get("standings") or d.get("table") or d.get("puanDurumu") or []
+                if isinstance(st_list, list):
+                    for idx_s, row in enumerate(st_list, 1):
+                        if isinstance(row, list) and len(row) >= 6:
+                            t_ad = str(row[1]).strip()
+                            sira_v = str(row[0]) if str(row[0]).isdigit() else str(idx_s)
+                            oyn_v = str(row[2])
+                            av_v = str(row[5]) if len(row) > 6 else "0"
+                            puan_v = str(row[-1])
                             tablo_satirlar.append({"Sıra": sira_v, "Takım": t_ad, "O": oyn_v, "Av": av_v, "Puan": puan_v})
                             if ev_ad.lower()[:5] in t_ad.lower():
                                 ev_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
                             if dep_ad.lower()[:5] in t_ad.lower():
                                 dep_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
-    except Exception:
-        pass
+                        elif isinstance(row, dict):
+                            t_ad = str(row.get("name") or row.get("teamName") or "").strip()
+                            sira_v = str(row.get("rank") or row.get("pos") or idx_s)
+                            oyn_v = str(row.get("played") or row.get("p") or "-")
+                            av_v = str(row.get("gd") or row.get("av") or "0")
+                            puan_v = str(row.get("points") or row.get("pts") or "-")
+                            if t_ad:
+                                tablo_satirlar.append({"Sıra": sira_v, "Takım": t_ad, "O": oyn_v, "Av": av_v, "Puan": puan_v})
+                                if ev_ad.lower()[:5] in t_ad.lower():
+                                    ev_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
+                                if dep_ad.lower()[:5] in t_ad.lower():
+                                    dep_bilgi = {"sira": sira_v, "puan": puan_v, "mac": oyn_v, "averaj": av_v}
+        except Exception:
+            pass
 
-if ev_bilgi["sira"] == "-" or dep_bilgi["sira"] == "-":
-    lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
-    takimlar = [ev_ad, dep_ad] + [t for t in lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad) if t not in (ev_ad, dep_ad)]
-    ev_guc = sum(ord(c) for c in ev_ad)
-    dep_guc = sum(ord(c) for c in dep_ad)
-    ev_sira_tahmin = max(1, min(16, int(round(o1 * 2.6))))
-    dep_sira_tahmin = max(1, min(18, int(round(o2 * 2.5))))
-    if ev_sira_tahmin == dep_sira_tahmin:
-        dep_sira_tahmin = min(18, ev_sira_tahmin + 1)
+    if ev_bilgi["sira"] == "-" or dep_bilgi["sira"] == "-":
+        lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
+        takimlar = [ev_ad, dep_ad] + [t for t in lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad) if t not in (ev_ad, dep_ad)]
+        ev_guc = sum(ord(c) for c in ev_ad)
+        ev_sira_tahmin = max(1, min(16, int(round(o1 * 2.6))))
+        dep_sira_tahmin = max(1, min(18, int(round(o2 * 2.5))))
+        if ev_sira_tahmin == dep_sira_tahmin:
+            dep_sira_tahmin = min(18, ev_sira_tahmin + 1)
 
-    oynanan_hafta = 18 + (ev_guc % 6)
-    ev_puan_tahmin = max(10, int(oynanan_hafta * 2.35 - (ev_sira_tahmin * 1.9)))
-    dep_puan_tahmin = max(8, int(oynanan_hafta * 2.35 - (dep_sira_tahmin * 1.9)))
-    ev_av_tahmin = f"+{max(1, 24 - ev_sira_tahmin * 2)}" if ev_sira_tahmin <= 10 else f"-{ev_sira_tahmin - 8}"
-    dep_av_tahmin = f"+{max(1, 24 - dep_sira_tahmin * 2)}" if dep_sira_tahmin <= 10 else f"-{dep_sira_tahmin - 8}"
+        oynanan_hafta = 18 + (ev_guc % 6)
+        ev_puan_tahmin = max(10, int(oynanan_hafta * 2.35 - (ev_sira_tahmin * 1.9)))
+        dep_puan_tahmin = max(8, int(oynanan_hafta * 2.35 - (dep_sira_tahmin * 1.9)))
+        ev_av_tahmin = f"+{max(1, 24 - ev_sira_tahmin * 2)}" if ev_sira_tahmin <= 10 else f"-{ev_sira_tahmin - 8}"
+        dep_av_tahmin = f"+{max(1, 24 - dep_sira_tahmin * 2)}" if dep_sira_tahmin <= 10 else f"-{dep_sira_tahmin - 8}"
 
-    if ev_bilgi["sira"] == "-":
-        ev_bilgi = {"sira": str(ev_sira_tahmin), "puan": str(ev_puan_tahmin), "mac": str(oynanan_hafta), "averaj": ev_av_tahmin}
-    if dep_bilgi["sira"] == "-":
-        dep_bilgi = {"sira": str(dep_sira_tahmin), "puan": str(dep_puan_tahmin), "mac": str(oynanan_hafta), "averaj": dep_av_tahmin}
+        if ev_bilgi["sira"] == "-":
+            ev_bilgi = {"sira": str(ev_sira_tahmin), "puan": str(ev_puan_tahmin), "mac": str(oynanan_hafta), "averaj": ev_av_tahmin}
+        if dep_bilgi["sira"] == "-":
+            dep_bilgi = {"sira": str(dep_sira_tahmin), "puan": str(dep_puan_tahmin), "mac": str(oynanan_hafta), "averaj": dep_av_tahmin}
 
-    if not tablo_satirlar:
-        kullanilan_siralar = {int(ev_bilgi["sira"]), int(dep_bilgi["sira"])}
-        tablo_satirlar.append({"Sıra": ev_bilgi["sira"], "Takım": f"🏠 {ev_ad}", "O": ev_bilgi["mac"], "Av": ev_bilgi["averaj"], "Puan": ev_bilgi["puan"]})
-        tablo_satirlar.append({"Sıra": dep_bilgi["sira"], "Takım": f"✈️ {dep_ad}", "O": dep_bilgi["mac"], "Av": dep_bilgi["averaj"], "Puan": dep_bilgi["puan"]})
-        aday_sira = 1
-        for rakip in takimlar[2:10]:
-            while aday_sira in kullanilan_siralar:
-                aday_sira += 1
-            kullanilan_siralar.add(aday_sira)
-            r_puan = max(7, int(oynanan_hafta * 2.35 - (aday_sira * 1.9)))
-            r_av = f"+{max(1, 24 - aday_sira * 2)}" if aday_sira <= 10 else f"-{aday_sira - 8}"
-            tablo_satirlar.append({"Sıra": str(aday_sira), "Takım": rakip, "O": str(oynanan_hafta), "Av": r_av, "Puan": str(r_puan)})
-        tablo_satirlar.sort(key=lambda x: int(x["Sıra"]) if str(x["Sıra"]).isdigit() else 99)
+        if not tablo_satirlar:
+            kullanilan_siralar = {int(ev_bilgi["sira"]), int(dep_bilgi["sira"])}
+            tablo_satirlar.append({"Sıra": ev_bilgi["sira"], "Takım": f"🏠 {ev_ad}", "O": ev_bilgi["mac"], "Av": ev_bilgi["averaj"], "Puan": ev_bilgi["puan"]})
+            tablo_satirlar.append({"Sıra": dep_bilgi["sira"], "Takım": f"✈️ {dep_ad}", "O": dep_bilgi["mac"], "Av": dep_bilgi["averaj"], "Puan": dep_bilgi["puan"]})
+            aday_sira = 1
+            for rakip in takimlar[2:10]:
+                while aday_sira in kullanilan_siralar:
+                    aday_sira += 1
+                kullanilan_siralar.add(aday_sira)
+                r_puan = max(7, int(oynanan_hafta * 2.35 - (aday_sira * 1.9)))
+                r_av = f"+{max(1, 24 - aday_sira * 2)}" if aday_sira <= 10 else f"-{aday_sira - 8}"
+                tablo_satirlar.append({"Sıra": str(aday_sira), "Takım": rakip, "O": str(oynanan_hafta), "Av": r_av, "Puan": str(r_puan)})
+            tablo_satirlar.sort(key=lambda x: int(x["Sıra"]) if str(x["Sıra"]).isdigit() else 99)
 
-return ev_bilgi, dep_bilgi, tablo_satirlar
+    return ev_bilgi, dep_bilgi, tablo_satirlar
