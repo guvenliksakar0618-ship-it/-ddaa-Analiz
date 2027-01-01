@@ -3,15 +3,15 @@ import pandas as pd
 from datetime import datetime, timedelta
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
-@st.cache_data(ttl=90, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def onbellekli_bulten_getir(tarih_kodu):
     return gunun_tum_maclarini_cek(tarih_kodu)
 
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def onbellekli_hizli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, hizli_mod=True)
 
-@st.cache_data(ttl=45, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def onbellekli_canli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, canli_mod=True)
 
@@ -35,6 +35,18 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("❌ Hatalı şifre!")
     st.stop()
+
+st.markdown("""
+<script>
+setTimeout(function() {
+    window.parent.location.reload();
+}, 900000);
+</script>
+""", unsafe_allow_html=True)
+
+su_an_guncelleme = (datetime.utcnow() + timedelta(hours=3)).strftime("%H:%M:%S")
+st.caption(f"🔄 **Otomatik Güncelleme Aktif:** Her **15 dakikada bir** tüm veriler otomatik yenilenir • Son Güncelleme: **{su_an_guncelleme} (TSİ)**")
+
 
 st.markdown("""
 <style>
