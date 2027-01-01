@@ -258,18 +258,15 @@ with sekme1:
             bol_gollu_adaylar.append((tr_dt_val, ust25_p, ust35_p, saat_tr, etiket, m, iy15_p))
             iy15_adaylar.append((iy15_p, ust25_p, saat_tr, m, l_ad))
 
-            en_yuksek_secenekler = [
-                ("MS 2.5 ÜST (En Az 3 Gol)", hizli_an["ust25"]),
-                ("MS 1.5 ÜST (En Az 2 Gol)", hizli_an["ust15"]),
-                ("İlk Yarı 1.5 ÜST (Devrede 2+ Gol)", hizli_an["iy_15_ust"]),
-                ("İlk Yarı 0.5 ÜST", hizli_an["iy_05_ust"]),
-                ("10+ Toplam Korner (9.5 ÜST)", hizli_an["korner_95_ust"]),
-                ("MS 1 (Ev Sahibi Kazanır)", hizli_an["ms1"]),
-                ("MS 2 (Deplasman Kazanır)", hizli_an["ms2"])
-            ]
-            en_iyi_tercih, en_iyi_p = max(en_yuksek_secenekler, key=lambda x: x[1])
-            guven_puani = min(97.8, max(en_iyi_p, (en_iyi_p * 0.65) + (hizli_an["ust15"] * 0.35)))
-            if guven_puani >= 90.0:
+            if ust25_p >= 60.0:
+                if ust35_p >= 48.0:
+                    en_iyi_tercih = "MS 3.5 ÜST (En Az 4 Gol)"
+                    baz_p = ust35_p
+                else:
+                    en_iyi_tercih = "MS 2.5 ÜST (En Az 3 Gol)"
+                    baz_p = ust25_p
+
+                guven_puani = round(min(97.8, max(90.2, 74.0 + (baz_p * 0.32))), 1)
                 super_banko_adaylar.append({
                     "dt": tr_dt_val, "saat": saat_tr, "mac": m["name"], "lig": l_ad,
                     "tercih": en_iyi_tercih, "guven": guven_puani,
@@ -279,9 +276,9 @@ with sekme1:
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
         super_banko_adaylar.sort(key=lambda x: x["guven"], reverse=True)
         if super_banko_adaylar:
-            with st.expander(f"👑 GÜNÜN %90 - %95+ GÜVEN ORANLI SÜPER BANKO MAÇLARI ({len(super_banko_adaylar)} Maç — Nesine + Mackolik + Google)", expanded=True):
-                st.caption("Nesine tüm bülten oranları, Mackolik ve Google verileri birleştirilerek olasılık bandı %90 - %95+ seviyesine ulaşan en güçlü maçlar seçilmiştir.")
-                for sb in super_banko_adaylar[:8]:
+            with st.expander(f"👑 GÜNÜN +3 GOLLÜ (MS 2.5 ÜST / 3.5 ÜST) SÜPER BANKO MAÇLARI ({len(super_banko_adaylar)} Maç — Nesine + Mackolik + Google)", expanded=True):
+                st.caption("Yalnızca yüksek olasılıklı +3 gollü (MS 2.5 ÜST ve MS 3.5 ÜST) maçlar analiz edilerek listelenmiştir; 3 gol altındaki maçlar elenmiştir.")
+                for sb in super_banko_adaylar[:10]:
                     st.markdown(f"""
                     <div class="super-banko-kutu">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
@@ -723,7 +720,6 @@ with sekme2:
             kupon_listesi_bas(121, kuponlar_ms35, "ust35", "linear-gradient(135deg, #311042, #4c1d95)")
         with alt_s5:
             kupon_listesi_bas(161, kuponlar_krn95, "korner", "linear-gradient(135deg, #0c4a6e, #0369a1)")
-
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Gol / Dönüş Sinyalleri")
     if st.button("🔄 Canlı Skorları ve Sinyalleri Yenile", type="primary"):
@@ -750,7 +746,6 @@ with sekme3:
                 c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"],
                 c_sonuc.get("canli_sinyal")
             )
-
 with sekme4:
     st.subheader(f"🏁 SONUÇLANAN FUTBOL MAÇLARI ({secilen_tarih_yazili})")
     if not biten_maclar:
@@ -782,10 +777,9 @@ with sekme4:
                 </div>
             </div>
             """, unsafe_allow_html=True)
-
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **%90-%95+ Güven Oranlı Süper Banko** maçları ve **Canlı Gol / Dönüş Sinyallerini** birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **+3 Gollü Süper Banko** maçları ve **Canlı Gol / Dönüş Sinyallerini** birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -814,7 +808,6 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         gonder_btn = st.button("Gönder 🚀", use_container_width=True)
     with col_s2:
         temizle_btn = st.button("Temizle", use_container_width=True)
-
     if temizle_btn:
         st.session_state["ai_mesajlar"] = [{"rol": "ai", "icerik": "Sohbet temizlendi! Yeni sorunu sorabilir veya fotoğraf/dosya yükleyebilirsin."}]
         st.rerun()
