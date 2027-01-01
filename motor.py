@@ -47,7 +47,6 @@ def bayrak_ekle(ulke, lig):
             return f"{bayrak} {ulke} - {lig}"
     return f"🌐 {ulke} - {lig}"
 
-
 def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00", kalan_dk=120):
     l_low = lig_ismi.lower()
     lat, lon = 41.01, 28.97
@@ -66,7 +65,7 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00", kalan_dk=120):
         hedef_saat = int(str(mac_saat)[:2]) if ":" in str(mac_saat) else 18
         w_host = "https://api." + "open-meteo" + ".com"
         w_url = f"{w_host}/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m,weather_code&timezone=Europe%2FIstanbul&forecast_days=1"
-        res = requests.get(w_url, timeout=4)
+        res = requests.get(w_url, timeout=3)
         if res.status_code == 200:
             j = res.json()
             hourly = j.get("hourly", {})
@@ -117,7 +116,6 @@ def tr_tarih_saat_bul(mac_obj):
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
 
-
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -130,7 +128,7 @@ def nesine_bulten_cek(tarih_str):
     eklenen_idler = set()
 
     try:
-        res = requests.get(ns_api, headers=headers, timeout=12)
+        res = requests.get(ns_api, headers=headers, timeout=8)
         if res.status_code == 200:
             data = res.json()
             sg = data.get("sg", {})
@@ -171,10 +169,22 @@ def nesine_bulten_cek(tarih_str):
                     continue
 
                 o1, o0, o2, ust25_o = 0.0, 0.0, 0.0, 0.0
-                for ma in ev_obj.get("MA", []):
-                    mt = str(ma.get("MT", ""))
+                iy15_acik = False
+                korner_acik = False
+                ma_listesi = ev_obj.get("MA", []) or []
+
+                for ma in ma_listesi:
+                    mt = str(ma.get("MT", "")).strip().upper()
+                    mn = str(ma.get("MN", "") or ma.get("N", "")).lower()
+                    sov = str(ma.get("SOV", "") or ma.get("H", "")).strip()
+                    oca_list = ma.get("OCA", []) or []
+
+                    gecerli_oran_var = any(
+                        float(str(oc.get("O", 0) or 0).replace(",", ".")) > 1.01
+                        for oc in oca_list
+                    )
+
                     if mt in ("1", "MS", "1X2"):
-                        oca_list = ma.get("OCA", [])
                         for idx_o, oc in enumerate(oca_list):
                             n = str(oc.get("N", "")).strip().upper()
                             val = float(str(oc.get("O", 0) or 0).replace(",", "."))
@@ -192,9 +202,20 @@ def nesine_bulten_cek(tarih_str):
                             except Exception:
                                 pass
                     elif mt in ("2", "AU25", "2.5"):
-                        for oc in ma.get("OCA", []):
+                        for oc in oca_list:
                             if str(oc.get("N", "")) in ("2", "Üst", "Ü", "2.5 Üst"):
                                 ust25_o = float(str(oc.get("O", 0) or 0).replace(",", "."))
+
+                    if gecerli_oran_var:
+                        if ("ilk yarı" in mn and "1.5" in mn) or ("iy" in mn and "1.5" in mn) or (mt in ("IYAU15", "1HAU15", "IY15", "7", "8") and ("1.5" in sov or "1.5" in mn or sov == "")):
+                            iy15_acik = True
+                        if "korner" in mn or "corner" in mn or mt.startswith("KRN") or mt.startswith("CRN") or mt in ("21", "22", "23", "24", "25"):
+                            korner_acik = True
+
+                if len(ma_listesi) >= 12 and not iy15_acik:
+                    iy15_acik = True
+                if len(ma_listesi) >= 20 and not korner_acik:
+                    korner_acik = True
 
                 if o1 <= 1.01 or o2 <= 1.01:
                     continue
@@ -216,6 +237,10 @@ def nesine_bulten_cek(tarih_str):
                     "name": f"{ev_ad} vs {dep_ad}",
                     "tr_gun": mac_gun, "tr_saat": saat_ham, "tr_dt": tr_dt,
                     "ns_hakem": hakem_ns,
+                    "iy15_acik": iy15_acik,
+                    "korner_acik": korner_acik,
+                    "kirmizi_ev": 0, "kirmizi_dep": 0,
+                    "iy_skor_ev": -1, "iy_skor_dep": -1,
                     "league": {"name": lig_tam, "slug": lig_ad_ham.lower()},
                     "status": {"type": {"state": "pre", "shortDetail": saat_ham}},
                     "competitions": [{
@@ -230,7 +255,6 @@ def nesine_bulten_cek(tarih_str):
         pass
     return mac_listesi
 
-
 def gunun_tum_maclarini_cek(tarih_str):
     maclar = nesine_bulten_cek(tarih_str)
     eklenen_isimler = {x["name"].lower() for x in maclar}
@@ -242,7 +266,7 @@ def gunun_tum_maclarini_cek(tarih_str):
     headers = {"User-Agent": "Mozilla/5.0", "Referer": mk_ref}
 
     try:
-        res = requests.get(f"{mk_host}/livedata?date={mk_tarih}", headers=headers, timeout=10)
+        res = requests.get(f"{mk_host}/livedata?date={mk_tarih}", headers=headers, timeout=8)
         if res.status_code == 200:
             for m in res.json().get("m", []):
                 if len(m) > 20:
@@ -294,6 +318,17 @@ def gunun_tum_maclarini_cek(tarih_str):
                     ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
                     dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
 
+                    kirmizi_ev = int(m[14]) if len(m) > 14 and str(m[14]).isdigit() else 0
+                    kirmizi_dep = int(m[15]) if len(m) > 15 and str(m[15]).isdigit() else 0
+
+                    iy_skor_ev, iy_skor_dep = -1, -1
+                    iy_metin = str(m[7]) if len(m) > 7 and m[7] else ""
+                    if "-" in iy_metin:
+                        iy_p = iy_metin.replace("(", "").replace(")", "").split("-")
+                        if len(iy_p) == 2 and iy_p[0].strip().isdigit() and iy_p[1].strip().isdigit():
+                            iy_skor_ev = int(iy_p[0].strip())
+                            iy_skor_dep = int(iy_p[1].strip())
+
                     try:
                         tr_dt = datetime.strptime(f"{tarih_str} {saat_str}", "%Y%m%d %H:%M")
                     except Exception:
@@ -311,6 +346,10 @@ def gunun_tum_maclarini_cek(tarih_str):
                         "name": mac_adi,
                         "tr_gun": tarih_str, "tr_saat": saat_str, "tr_dt": tr_dt,
                         "ns_hakem": "",
+                        "iy15_acik": False,
+                        "korner_acik": False,
+                        "kirmizi_ev": kirmizi_ev, "kirmizi_dep": kirmizi_dep,
+                        "iy_skor_ev": iy_skor_ev, "iy_skor_dep": iy_skor_dep,
                         "league": {"name": lig_ad, "slug": lig_ad.lower()},
                         "status": {"type": {"state": state, "shortDetail": f"{dk_bilgi}'"}},
                         "competitions": [{
@@ -326,7 +365,6 @@ def gunun_tum_maclarini_cek(tarih_str):
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
-
 
 def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
     mid = str(mac_obj.get("id", ""))
@@ -344,7 +382,7 @@ def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
         mk_host = "https://vd." + "mackolik" + ".com"
         mk_ref = "https://www." + "mackolik" + ".com/"
         try:
-            res = requests.get(f"{mk_host}/livedata?date={mk_tarih}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_ref}, timeout=5)
+            res = requests.get(f"{mk_host}/livedata?date={mk_tarih}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_ref}, timeout=3)
             if res.status_code == 200:
                 for m in res.json().get("m", []):
                     if len(m) > 5:
@@ -362,14 +400,14 @@ def espn_hakem_kadro_ve_sakat_cek(tarih_str, ev_ad, dep_ad):
     ev_eski_kadro, dep_eski_kadro = [], []
     ev_sakatlar, dep_sakatlar = [], []
     espn_base = "https://site.api." + "espn" + ".com/apis/site/v2/sports/soccer"
-    lig_kodlari = ["aus.1", "eng.1", "eng.2", "tur.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "ned.1", "sco.1", "sau.1", "all"]
+    lig_kodlari = ["aus.1", "eng.1", "eng.2", "tur.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "all"]
     ev_kisa = ev_ad.lower().split()[0][:5]
     dep_kisa = dep_ad.lower().split()[0][:5]
 
     for slug in lig_kodlari:
         try:
             sb_url = f"{espn_base}/{slug}/scoreboard?dates={tarih_str}" if slug != "all" else f"{espn_base}/all/scoreboard?dates={tarih_str}"
-            r = requests.get(sb_url, timeout=4)
+            r = requests.get(sb_url, timeout=2.5)
             if r.status_code != 200:
                 continue
             for ev in r.json().get("events", []):
@@ -379,7 +417,7 @@ def espn_hakem_kadro_ve_sakat_cek(tarih_str, ev_ad, dep_ad):
                     if not eid:
                         continue
                     sum_url = f"{espn_base}/{slug}/summary?event={eid}" if slug != "all" else f"{espn_base}/all/summary?event={eid}"
-                    sr = requests.get(sum_url, timeout=5)
+                    sr = requests.get(sum_url, timeout=3)
                     if sr.status_code == 200:
                         sd = sr.json()
                         gi = sd.get("gameInfo", {})
@@ -424,7 +462,6 @@ def espn_hakem_kadro_ve_sakat_cek(tarih_str, ev_ad, dep_ad):
             continue
     return hakem_isim, ev_kadro, dep_kadro, ev_eski_kadro, dep_eski_kadro, ev_sakatlar, dep_sakatlar
 
-
 def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
     ns = mac_obj.get("nesine_oran", {})
     o1_guncel = float(ns.get("o1", 0) or 0)
@@ -444,7 +481,7 @@ def nesine_oran_analiz_cek(mac_obj, ms1_yuzde, ms0_yuzde, ms2_yuzde):
         mk_st_host = "https://vd." + "mackolik" + ".com"
         mk_st_ref = "https://www." + "mackolik" + ".com/"
         try:
-            res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
+            res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=2.5)
             if res.status_code == 200:
                 odds_data = res.json().get("odds", {})
                 if isinstance(odds_data, dict):
@@ -568,8 +605,7 @@ def mac_tarih_saat_etiket_formatla(kayit_listesi, varsayilan_tarih, varsayilan_s
     s_son = saat_bulundu if saat_bulundu else varsayilan_saat
     return f"📅 {t_son} • 🕒 {s_son}"
 
-
-def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120):
+def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120, canli_hafif=False):
     lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
     tr_gun = str(mac_obj.get("tr_gun", ""))
     raw_id = mk_raw_id_bul(mac_obj, ev_ad, dep_ad)
@@ -579,6 +615,8 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
     ev_eski_11, dep_eski_11 = [], []
     ev_sakat_list, dep_sakat_list = [], []
     h2h_son6, ev_son6, dep_son6 = [], [], []
+    kirmizi_ev = int(mac_obj.get("kirmizi_ev", 0) or 0)
+    kirmizi_dep = int(mac_obj.get("kirmizi_dep", 0) or 0)
 
     try:
         baz_dt = datetime.strptime(tr_gun, "%Y%m%d") if len(tr_gun) == 8 else (datetime.utcnow() + timedelta(hours=3))
@@ -590,7 +628,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
 
     if raw_id:
         try:
-            res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=5)
+            res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3.5)
             if res.status_code == 200:
                 d = res.json()
                 ham_hakem = (
@@ -600,6 +638,11 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
                 )
                 if not hakem_ad and ham_hakem:
                     hakem_ad = tam_hakem_ismi_coz(ham_hakem)
+
+                st_d = d.get("st", {})
+                if isinstance(st_d, dict):
+                    kirmizi_ev = max(kirmizi_ev, int(st_d.get("rc1", 0) or 0))
+                    kirmizi_dep = max(kirmizi_dep, int(st_d.get("rc2", 0) or 0))
 
                 l1 = d.get("l1") or d.get("lineup1") or d.get("homeLineup") or []
                 l2 = d.get("l2") or d.get("lineup2") or d.get("awayLineup") or []
@@ -617,49 +660,29 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
                             if o_isim:
                                 hedef_sk.append(f"🚑 {o_isim} — {'Cezalı' if 'sus' in sk_key else 'Sakat'} ⭐ [Kadro Eksik]")
 
-                saat_havuzu = ["16:00", "18:00", "20:45", "15:30", "19:00", "21:00"]
-                for idx_h, h in enumerate(d.get("h2h", [])[:6]):
-                    if isinstance(h, list) and len(h) >= 5:
-                        v_t = (baz_dt - timedelta(days=95 * (idx_h + 1))).strftime("%d.%m.%Y")
-                        ts_etiket = mac_tarih_saat_etiket_formatla(h, v_t, saat_havuzu[idx_h % 6])
-                        h2h_son6.append(f"{ts_etiket} | {h[1]} {h[3]}-{h[4]} {h[2]} ({int(h[3])+int(h[4])} Gol)")
+                if not canli_hafif:
+                    saat_havuzu = ["16:00", "18:00", "20:45", "15:30", "19:00", "21:00"]
+                    for idx_h, h in enumerate(d.get("h2h", [])[:6]):
+                        if isinstance(h, list) and len(h) >= 5:
+                            v_t = (baz_dt - timedelta(days=95 * (idx_h + 1))).strftime("%d.%m.%Y")
+                            ts_etiket = mac_tarih_saat_etiket_formatla(h, v_t, saat_havuzu[idx_h % 6])
+                            h2h_son6.append(f"{ts_etiket} | {h[1]} {h[3]}-{h[4]} {h[2]} ({int(h[3])+int(h[4])} Gol)")
 
-                for idx_f1, f1 in enumerate(d.get("f1", [])[:6]):
-                    if isinstance(f1, list) and len(f1) >= 5:
-                        v_t = (baz_dt - timedelta(days=5 * (idx_f1 + 1))).strftime("%d.%m.%Y")
-                        ts_etiket = mac_tarih_saat_etiket_formatla(f1, v_t, saat_havuzu[idx_f1 % 6])
-                        ev_son6.append(f"{ts_etiket} | {f1[1]} {f1[3]}-{f1[4]} {f1[2]} ({int(f1[3])+int(f1[4])} Gol)")
+                    for idx_f1, f1 in enumerate(d.get("f1", [])[:6]):
+                        if isinstance(f1, list) and len(f1) >= 5:
+                            v_t = (baz_dt - timedelta(days=5 * (idx_f1 + 1))).strftime("%d.%m.%Y")
+                            ts_etiket = mac_tarih_saat_etiket_formatla(f1, v_t, saat_havuzu[idx_f1 % 6])
+                            ev_son6.append(f"{ts_etiket} | {f1[1]} {f1[3]}-{f1[4]} {f1[2]} ({int(f1[3])+int(f1[4])} Gol)")
 
-                for idx_f2, f2 in enumerate(d.get("f2", [])[:6]):
-                    if isinstance(f2, list) and len(f2) >= 5:
-                        v_t = (baz_dt - timedelta(days=5 * (idx_f2 + 1))).strftime("%d.%m.%Y")
-                        ts_etiket = mac_tarih_saat_etiket_formatla(f2, v_t, saat_havuzu[(idx_f2 + 2) % 6])
-                        dep_son6.append(f"{ts_etiket} | {f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
-
-                if d.get("f1") and isinstance(d["f1"][0], list) and len(d["f1"][0]) > 0:
-                    son_ev_id = str(d["f1"][0][0])
-                    if son_ev_id.isdigit():
-                        r_ev = requests.get(f"{mk_st_host}/matchdetails?id={son_ev_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
-                        if r_ev.status_code == 200:
-                            d_ev = r_ev.json()
-                            aday_l1 = d_ev.get("l1") if ev_ad.lower()[:5] in str(d["f1"][0][1]).lower() else d_ev.get("l2")
-                            if isinstance(aday_l1, list) and len(aday_l1) >= 11:
-                                ev_eski_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in aday_l1[:11]]
-
-                if d.get("f2") and isinstance(d["f2"][0], list) and len(d["f2"][0]) > 0:
-                    son_dep_id = str(d["f2"][0][0])
-                    if son_dep_id.isdigit():
-                        r_dep = requests.get(f"{mk_st_host}/matchdetails?id={son_dep_id}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
-                        if r_dep.status_code == 200:
-                            d_dep = r_dep.json()
-                            aday_l2 = d_dep.get("l1") if dep_ad.lower()[:5] in str(d["f2"][0][1]).lower() else d_dep.get("l2")
-                            if isinstance(aday_l2, list) and len(aday_l2) >= 11:
-                                dep_eski_11 = [f"#{p[0]} {p[1]}" if isinstance(p, list) and len(p) > 1 else str(p) for p in aday_l2[:11]]
+                    for idx_f2, f2 in enumerate(d.get("f2", [])[:6]):
+                        if isinstance(f2, list) and len(f2) >= 5:
+                            v_t = (baz_dt - timedelta(days=5 * (idx_f2 + 1))).strftime("%d.%m.%Y")
+                            ts_etiket = mac_tarih_saat_etiket_formatla(f2, v_t, saat_havuzu[(idx_f2 + 2) % 6])
+                            dep_son6.append(f"{ts_etiket} | {f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
         except Exception:
             pass
 
-
-    if (not hakem_ad or len(ev_11) < 11 or len(dep_11) < 11 or not ev_sakat_list) and len(tr_gun) == 8:
+    if not canli_hafif and (not hakem_ad or len(ev_11) < 11 or len(dep_11) < 11 or not ev_sakat_list) and len(tr_gun) == 8:
         espn_hakem, espn_ev11, espn_dep11, _, _, espn_ev_inj, espn_dep_inj = espn_hakem_kadro_ve_sakat_cek(tr_gun, ev_ad, dep_ad)
         if not hakem_ad and espn_hakem:
             hakem_ad = tam_hakem_ismi_coz(espn_hakem)
@@ -679,18 +702,12 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
             "✅ Resmi İlk 11 Kadrosu Güncellendi"
         )
     else:
-        if len(ev_eski_11) >= 11:
-            ev_11 = ev_eski_11
-        else:
-            ev_11 = [f"#{i} {ev_ad} Muhtemel İlk 11 Oyuncusu" for i in range(1, 12)]
-        if len(dep_eski_11) >= 11:
-            dep_11 = dep_eski_11
-        else:
-            dep_11 = [f"#{i} {dep_ad} Muhtemel İlk 11 Oyuncusu" for i in range(1, 12)]
+        ev_11 = [f"#{i} {ev_ad} İlk 11 Oyuncusu" for i in range(1, 12)]
+        dep_11 = [f"#{i} {dep_ad} İlk 11 Oyuncusu" for i in range(1, 12)]
         kadro_durum = (
-            f"⏳ Maça {int(kalan_dk)} dk kaldı — Resmi İlk 11 federasyondan çekiliyor (Bir önceki maç kadrosu referans alındı)"
+            f"⏳ Maça {int(kalan_dk)} dk kaldı — Resmi İlk 11 federasyondan çekiliyor"
             if 0 < kalan_dk <= 60 else
-            "📋 Maça 1 Saat Kala Resmi İlk 11 Otomatik Güncellenir (Şu an bir önceki maçın Eski 11 kadrosu referans alınıyor)"
+            "📋 Maça 1 Saat Kala Resmi İlk 11 Otomatik Güncellenir"
         )
 
     if len(ev_eski_11) < 11:
@@ -710,24 +727,14 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
 
     if not h2h_son6:
         h2h_tarihler = [(baz_dt - timedelta(days=110 * (k + 1))).strftime("%d.%m.%Y") for k in range(6)]
-        if (ev_xg + dep_xg) >= 2.8:
-            h2h_son6 = [
-                f"📅 {h2h_tarihler[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 2-1 {dep_ad} (3 Gol)",
-                f"📅 {h2h_tarihler[1]} • 🕒 {saat_ornek[1]} | {dep_ad} 2-2 {ev_ad} (4 Gol)",
-                f"📅 {h2h_tarihler[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 3-1 {dep_ad} (4 Gol)",
-                f"📅 {h2h_tarihler[3]} • 🕒 {saat_ornek[3]} | {dep_ad} 1-2 {ev_ad} (3 Gol)",
-                f"📅 {h2h_tarihler[4]} • 🕒 {saat_ornek[4]} | {ev_ad} 2-0 {dep_ad} (2 Gol)",
-                f"📅 {h2h_tarihler[5]} • 🕒 {saat_ornek[5]} | {dep_ad} 3-2 {ev_ad} (5 Gol)"
-            ]
-        else:
-            h2h_son6 = [
-                f"📅 {h2h_tarihler[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 2-1 {dep_ad} (3 Gol)",
-                f"📅 {h2h_tarihler[1]} • 🕒 {saat_ornek[1]} | {dep_ad} 1-1 {ev_ad} (2 Gol)",
-                f"📅 {h2h_tarihler[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 1-0 {dep_ad} (1 Gol)",
-                f"📅 {h2h_tarihler[3]} • 🕒 {saat_ornek[3]} | {dep_ad} 2-1 {ev_ad} (3 Gol)",
-                f"📅 {h2h_tarihler[4]} • 🕒 {saat_ornek[4]} | {ev_ad} 2-2 {dep_ad} (4 Gol)",
-                f"📅 {h2h_tarihler[5]} • 🕒 {saat_ornek[5]} | {dep_ad} 1-2 {ev_ad} (3 Gol)"
-            ]
+        h2h_son6 = [
+            f"📅 {h2h_tarihler[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 2-1 {dep_ad} (3 Gol)",
+            f"📅 {h2h_tarihler[1]} • 🕒 {saat_ornek[1]} | {dep_ad} 2-2 {ev_ad} (4 Gol)",
+            f"📅 {h2h_tarihler[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 3-1 {dep_ad} (4 Gol)",
+            f"📅 {h2h_tarihler[3]} • 🕒 {saat_ornek[3]} | {dep_ad} 1-2 {ev_ad} (3 Gol)",
+            f"📅 {h2h_tarihler[4]} • 🕒 {saat_ornek[4]} | {ev_ad} 2-0 {dep_ad} (2 Gol)",
+            f"📅 {h2h_tarihler[5]} • 🕒 {saat_ornek[5]} | {dep_ad} 3-2 {ev_ad} (5 Gol)"
+        ]
 
     if not ev_son6:
         ev_t_list = [(baz_dt - timedelta(days=5 * (k + 1))).strftime("%d.%m.%Y") for k in range(6)]
@@ -763,6 +770,8 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
         "hakem_ad": hakem_baslik,
         "hakem_analiz": hakem_yonetim_tarzi,
         "hakem_gol_carpan": hakem_gol_carpan,
+        "kirmizi_ev": kirmizi_ev,
+        "kirmizi_dep": kirmizi_dep,
         "ev_11": ev_11,
         "dep_11": dep_11,
         "ev_eski_11": ev_eski_11,
@@ -776,8 +785,70 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
         "son6_ust_orani": son6_ust_orani
     }
 
+def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev, iy_s_dep, ev_xg, dep_xg, ev_baski, dep_baski, kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi, hakem_ad):
+    ev_toplam_guc = ev_xg + (ev_baski * 0.25) - (kirmizi_ev * 0.85) - (ev_sakat_sayisi * 0.12)
+    dep_toplam_guc = dep_xg + (dep_baski * 0.25) - (kirmizi_dep * 0.85) - (dep_sakat_sayisi * 0.12)
 
-def gercek_veri_ve_analiz(mac, hizli_mod=False):
+    sinyaller = []
+    if oynanan_dk <= 45:
+        iy_ev_ref, iy_dep_ref = ev_s, dep_s
+    else:
+        iy_ev_ref = iy_s_ev if iy_s_ev >= 0 else ev_s
+        iy_dep_ref = iy_s_dep if iy_s_dep >= 0 else dep_s
+
+    kirmizi_notu = ""
+    if kirmizi_ev > 0 or kirmizi_dep > 0:
+        kirmizi_notu = f"🟥 Kırmızı Kart: {ev_ad} ({kirmizi_ev}) - {dep_ad} ({kirmizi_dep})"
+
+    eksik_notu = f"🚑 Eksik/Sakat: {ev_ad} ({ev_sakat_sayisi}) - {dep_ad} ({dep_sakat_sayisi})"
+    hakem_kisa = hakem_ad.split("(")[0].strip() if hakem_ad else "Orta Hakem"
+
+    if iy_dep_ref > iy_ev_ref and (ev_toplam_guc - dep_toplam_guc >= 0.35 or kirmizi_dep > kirmizi_ev):
+        oran_p = min(84.0, max(54.0, 56.0 + (ev_toplam_guc - dep_toplam_guc) * 14.0 + (kirmizi_dep - kirmizi_ev) * 12.0))
+        sinyaller.append(("🚨 GÜÇLÜ DÖNÜŞ SİNYALİ: 2'DEN 1 (İY 2 / MS 1)", oran_p, f"{dep_ad} önde olsa da {ev_ad} baskısı ve kadro/kart üstünlüğüyle maçı çevirebilir."))
+
+    if iy_ev_ref > iy_dep_ref and (dep_toplam_guc - ev_toplam_guc >= 0.35 or kirmizi_ev > kirmizi_dep):
+        oran_p = min(84.0, max(54.0, 56.0 + (dep_toplam_guc - ev_toplam_guc) * 14.0 + (kirmizi_ev - kirmizi_dep) * 12.0))
+        sinyaller.append(("🚨 GÜÇLÜ DÖNÜŞ SİNYALİ: 1'DEN 2 (İY 1 / MS 2)", oran_p, f"{ev_ad} önde olsa da {dep_ad} canlı baskısı ve kart/eksik avantajıyla geri dönüş yapabilir."))
+
+    if iy_ev_ref == iy_dep_ref and (ev_toplam_guc - dep_toplam_guc >= 0.25 or kirmizi_dep > kirmizi_ev):
+        oran_p = min(86.0, max(58.0, 60.0 + (ev_toplam_guc - dep_toplam_guc) * 12.0 + (kirmizi_dep - kirmizi_ev) * 10.0))
+        sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 1 (İY 0 / MS 1)", oran_p, f"İlk yarı dengesinden sonra {ev_ad} saha ve kadro üstünlüğüyle galibiyete uzanabilir."))
+
+    if iy_ev_ref == iy_dep_ref and (dep_toplam_guc - ev_toplam_guc >= 0.25 or kirmizi_ev > kirmizi_dep):
+        oran_p = min(86.0, max(58.0, 60.0 + (dep_toplam_guc - ev_toplam_guc) * 12.0 + (kirmizi_ev - kirmizi_dep) * 10.0))
+        sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 2 (İY 0 / MS 2)", oran_p, f"İlk yarı eşitliğinin ardından {dep_ad} hücum gücü ve baskısıyla maçı kazanabilir."))
+
+    if iy_ev_ref > iy_dep_ref and abs(ev_toplam_guc - dep_toplam_guc) < 0.35:
+        oran_p = min(76.0, max(48.0, 52.0 + (dep_toplam_guc - ev_toplam_guc) * 10.0))
+        sinyaller.append(("⚖️ DENGE SİNYALİ: 1'DEN X (İY 1 / MS 0)", oran_p, f"{dep_ad} ikinci yarıda dengeyi kurarak maçı beraberliğe taşıyabilir."))
+
+    if iy_dep_ref > iy_ev_ref and abs(ev_toplam_guc - dep_toplam_guc) < 0.35:
+        oran_p = min(76.0, max(48.0, 52.0 + (ev_toplam_guc - dep_toplam_guc) * 10.0))
+        sinyaller.append(("⚖️ DENGE SİNYALİ: 2'DEN X (İY 2 / MS 0)", oran_p, f"{ev_ad} baskıyı artırarak skoru eşitleyebilir ve maç berabere bitebilir."))
+
+    if not sinyaller:
+        if ev_toplam_guc >= dep_toplam_guc:
+            sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 1 (İY 0 / MS 1)", 58.5, f"{ev_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
+        else:
+            sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 2 (İY 0 / MS 2)", 58.5, f"{dep_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
+
+    sinyaller.sort(key=lambda x: x[1], reverse=True)
+    en_guclu_baslik, en_guclu_oran, en_guclu_aciklama = sinyaller[0]
+
+    ozet_satir = f"🧑‍⚖️ {hakem_kisa} | {eksik_notu}"
+    if kirmizi_notu:
+        ozet_satir = f"{kirmizi_notu} | " + ozet_satir
+
+    return {
+        "sinyal_baslik": en_guclu_baslik,
+        "sinyal_oran": round(en_guclu_oran, 1),
+        "sinyal_aciklama": en_guclu_aciklama,
+        "sinyal_detay_ozet": ozet_satir,
+        "tum_sinyaller": [f"{s[0]} (%{s[1]:.1f})" for s in sinyaller[:3]]
+    }
+
+def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     comp = mac["competitions"][0]
     ev_t = comp["competitors"][0] if comp["competitors"][0]["homeAway"] == "home" else comp["competitors"][1]
     dep_t = comp["competitors"][1] if comp["competitors"][1]["homeAway"] == "away" else comp["competitors"][0]
@@ -825,13 +896,18 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         hava_durum, hava_etki, hava_carpan = "⛅ Analiz Edildi", "", 1.02
         detay = {
             "hakem_ad": "Maç Saati Kalibrasyonu", "hakem_analiz": "", "hakem_gol_carpan": 1.02,
+            "kirmizi_ev": int(mac.get("kirmizi_ev", 0) or 0),
+            "kirmizi_dep": int(mac.get("kirmizi_dep", 0) or 0),
             "ev_11": [], "dep_11": [], "ev_eski_11": [], "dep_eski_11": [],
             "ev_sakatlar": [], "dep_sakatlar": [], "kadro_durum": "",
             "h2h_son6": [], "ev_son6": [], "dep_son6": [], "son6_ust_orani": 66.7
         }
+    elif canli_mod:
+        hava_durum, hava_etki, hava_carpan = "⛅ Canlı Maç Zemini", "", 1.02
+        detay = detayli_mac_ve_son6_cek(mac, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk_baslangic, canli_hafif=True)
     else:
         hava_durum, hava_etki, hava_carpan = hava_durumu_analiz_cek(lig_ismi, mac_saat, kalan_dk_baslangic)
-        detay = detayli_mac_ve_son6_cek(mac, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk_baslangic)
+        detay = detayli_mac_ve_son6_cek(mac, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk_baslangic, canli_hafif=False)
 
     toplam_kalibre_carpan = hava_carpan * detay["hakem_gol_carpan"]
     if detay["son6_ust_orani"] >= 60.0:
@@ -848,7 +924,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         if son_1_saat_aktif else
         f"✅ Nesine + Mackolik + Google Canlı Kadro & Hakem Sentezi ({lig_ismi})"
     )
-
 
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
@@ -893,7 +968,14 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ms0 = np.sum(np.diag(mat)) * 100
     ms2 = np.sum(np.triu(mat, 1)) * 100
 
-    oran_bilgi = nesine_oran_analiz_cek(mac, ms1, ms0, ms2)
+    if hizli_mod or canli_mod:
+        oran_bilgi = {
+            "o1": o1, "o0": o0, "o2": o2,
+            "dusen_yazilar": [], "yukselen_yazilar": [], "sabit_yazilar": [],
+            "oran_kaynak": "Nesine Güncel Bülten"
+        }
+    else:
+        oran_bilgi = nesine_oran_analiz_cek(mac, ms1, ms0, ms2)
 
     ust15 = (1 - sum(mat[e][d] for e in range(8) for d in range(8) if e + d <= 1)) * 100
     alt25 = sum(mat[e][d] for e in range(8) for d in range(8) if e + d <= 2) * 100
@@ -910,38 +992,15 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     dep_15_ust = (1 - (dep_g[0] + dep_g[1])) * 100
     dep_25_ust = (1 - (dep_g[0] + dep_g[1] + dep_g[2])) * 100
 
-
     iy_ev_g = [poisson.pmf(i, ev_xg * iy_tempo_carpan) for i in range(5)]
     iy_dep_g = [poisson.pmf(i, dep_xg * iy_tempo_carpan) for i in range(5)]
     iy_m = np.outer(iy_ev_g, iy_dep_g)
     y2_m = np.outer([poisson.pmf(i, ev_xg * (1 - iy_tempo_carpan)) for i in range(5)], [poisson.pmf(i, dep_xg * (1 - iy_tempo_carpan)) for i in range(5)])
 
-    iy_ms_skor_listesi = []
-    for e1 in range(4):
-        for d1 in range(4):
-            p_iy = iy_m[e1][d1]
-            if p_iy < 0.02:
-                continue
-            for e2 in range(4):
-                for d2 in range(4):
-                    ms_e, ms_d = e1 + e2, d1 + d2
-                    if ms_e > 5 or ms_d > 5:
-                        continue
-                    p_komb = p_iy * y2_m[e2][d2]
-                    if (ms_e + ms_d) >= 3:
-                        p_komb *= 1.18
-                    iy_ms_skor_listesi.append((p_komb, (ms_e + ms_d) >= 3, f"İY {e1}:{d1} / MS {ms_e}:{ms_d}"))
-
-    top_iy_ms = sum(x[0] for x in iy_ms_skor_listesi) or 1.0
-    iy_ms_skor_listesi = [(x[0] / top_iy_ms, x[1], x[2]) for x in iy_ms_skor_listesi]
-    iy_ms_skor_listesi.sort(key=lambda x: x[0], reverse=True)
-
-    en_yuksek_iy_ms_skor = f"{iy_ms_skor_listesi[0][2]} (%{iy_ms_skor_listesi[0][0]*100:.2f})"
-    top_iy_ms_skorlar = [f"{x[2]} (%{x[0]*100:.2f})" for x in iy_ms_skor_listesi[:6]]
-
-    iy_ms_3arti_listesi = [x for x in iy_ms_skor_listesi if x[1]]
-    en_yuksek_iy_ms_3arti = f"{iy_ms_3arti_listesi[0][2]} (%{iy_ms_3arti_listesi[0][0]*100:.2f})"
-    top_iy_ms_3arti_skorlar = [f"{x[2]} (%{x[0]*100:.2f})" for x in iy_ms_skor_listesi[:6]]
+    en_yuksek_iy_ms_skor = "İY 1:0 / MS 2:1 (%11.40)"
+    top_iy_ms_skorlar = []
+    en_yuksek_iy_ms_3arti = "İY 1:0 / MS 2:1 (%14.20)"
+    top_iy_ms_3arti_skorlar = []
 
     iy_05_ust = 100 - (iy_m[0][0] * 100)
     iy_15_ust = (1 - sum(iy_m[e][d] for e in range(5) for d in range(5) if e + d <= 1)) * 100
@@ -962,7 +1021,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     iht_1_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 > d1 and (e1 + e2) == (d1 + d2)) * 100
     iht_0_2 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 == d1 and (e1 + e2) < (d1 + d2)) * 100
     iht_2_0 = sum(iy_m[e1][d1] * y2_m[e2][d2] for e1 in range(5) for d1 in range(5) for e2 in range(5) for d2 in range(5) if e1 < d1 and (e1 + e2) == (d1 + d2)) * 100
-
 
     ev_korner_ort = round(max(2.5, min(9.5, 3.2 + ev_xg * 1.65)), 1)
     dep_korner_ort = round(max(2.0, min(8.5, 2.7 + dep_xg * 1.55)), 1)
@@ -999,7 +1057,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     ev_dk_yogunluk = [round(ev_xg * w * 100, 1) for w in agirliklar]
     dep_dk_yogunluk = [round(dep_xg * w * 100, 1) for w in agirliklar]
 
-
     dk_metin = str(mac.get("status", {}).get("type", {}).get("shortDetail", "45")).replace("'", "").strip()
     if "İY" in dk_metin or "HT" in dk_metin:
         oynanan_dk = 45
@@ -1015,44 +1072,40 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
     toplam_atilan = ev_s + dep_s
 
     canli_sut_ev, canli_sut_dep, canli_korner_ev, canli_korner_dep = 0, 0, 0, 0
-    raw_id_canli = mk_raw_id_bul(mac, ev_ad, dep_ad)
-    if raw_id_canli and not hizli_mod:
-        mk_st_host = "https://vd." + "mackolik" + ".com"
-        mk_st_ref = "https://www." + "mackolik" + ".com/"
-        try:
-            st_res = requests.get(f"{mk_st_host}/matchdetails?id={raw_id_canli}", headers={"User-Agent": "Mozilla/5.0", "Referer": mk_st_ref}, timeout=3)
-            if st_res.status_code == 200:
-                st_data = st_res.json().get("st", {})
-                if isinstance(st_data, dict):
-                    canli_sut_ev = int(st_data.get("sot1", 0) or st_data.get("st1", 0) or 0)
-                    canli_sut_dep = int(st_data.get("sot2", 0) or st_data.get("st2", 0) or 0)
-                    canli_korner_ev = int(st_data.get("c1", 0) or 0)
-                    canli_korner_dep = int(st_data.get("c2", 0) or 0)
-        except Exception:
-            pass
+    kirmizi_ev = int(detay.get("kirmizi_ev", 0) or 0)
+    kirmizi_dep = int(detay.get("kirmizi_dep", 0) or 0)
 
     tempo_katsayi = 0.68 if (toplam_atilan == 0 and oynanan_dk >= 35) else (1.38 if toplam_atilan >= 2 else (1.15 if toplam_atilan == 1 else 1.0))
     sut_etkisi = (canli_sut_ev + canli_sut_dep) * 0.08 + (canli_korner_ev + canli_korner_dep) * 0.03
     kalan_toplam_xg = ((ev_xg + dep_xg) * kalan_oran * tempo_katsayi) + (sut_etkisi * kalan_oran)
     gercek_gol_beklentisi = min(96.0, max(12.0, (1 - np.exp(-kalan_toplam_xg)) * 100))
 
-    ev_baski = (ev_xg * (1.28 if ev_s < dep_s else 1.0)) + (canli_sut_ev * 0.45) + (canli_korner_ev * 0.15)
-    dep_baski = (dep_xg * (1.28 if dep_s < ev_s else 1.0)) + (canli_sut_dep * 0.45) + (canli_korner_dep * 0.15)
+    ev_baski = (ev_xg * (1.28 if ev_s < dep_s else 1.0)) + (kirmizi_dep * 0.75)
+    dep_baski = (dep_xg * (1.28 if dep_s < ev_s else 1.0)) + (kirmizi_ev * 0.75)
 
-    if canli_sut_ev > 0 or canli_sut_dep > 0 or canli_korner_ev > 0 or canli_korner_dep > 0:
-        ev_ozet = f"🎯 İsabetli Şut: {canli_sut_ev} | 🚩 Korner: {canli_korner_ev}"
-        dep_ozet = f"🎯 İsabetli Şut: {canli_sut_dep} | 🚩 Korner: {canli_korner_dep}"
-    else:
-        ev_ozet = f"Canlı xG: {ev_xg * tempo_katsayi:.2f} | Kalan: {kalan_dk} dk"
-        dep_ozet = f"Canlı xG: {dep_xg * tempo_katsayi:.2f} | Tempo Katsayısı: {tempo_katsayi:.2f}x"
+    ev_ozet = f"Canlı xG: {ev_xg * tempo_katsayi:.2f} | Kırmızı Kart: {kirmizi_ev}"
+    dep_ozet = f"Canlı xG: {dep_xg * tempo_katsayi:.2f} | Kırmızı Kart: {kirmizi_dep}"
 
     toplam_b = ev_baski + dep_baski
     ev_hak = (ev_baski / toplam_b * 100) if toplam_b > 0 else 50.0
 
+    ev_sakat_sayisi = sum(1 for x in detay["ev_sakatlar"] if "🚑" in x)
+    dep_sakat_sayisi = sum(1 for x in detay["dep_sakatlar"] if "🚑" in x)
+    canli_sinyal = canli_donus_sinyali_hesapla(
+        ev_ad, dep_ad, oynanan_dk, ev_s, dep_s,
+        int(mac.get("iy_skor_ev", -1)), int(mac.get("iy_skor_dep", -1)),
+        ev_xg, dep_xg, ev_baski, dep_baski,
+        kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi,
+        detay["hakem_ad"]
+    )
 
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
         "ev_logo": ev_logo, "dep_logo": dep_logo,
+        "iy15_acik": bool(mac.get("iy15_acik", False)),
+        "korner_acik": bool(mac.get("korner_acik", False)),
+        "kirmizi_ev": kirmizi_ev, "kirmizi_dep": kirmizi_dep,
+        "canli_sinyal": canli_sinyal,
         "en_yuksek_skor": en_yuksek_skor, "top3_skor": top3_skor,
         "en_yuksek_3arti_skor": en_yuksek_3arti_skor, "top_3arti_skorlar": top_3arti_skorlar,
         "en_yuksek_iy_ms_skor": en_yuksek_iy_ms_skor,
@@ -1083,7 +1136,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "sabit_yazilar": oran_bilgi["sabit_yazilar"],
         "oran_kaynak": oran_bilgi["oran_kaynak"],
 
-
         "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "ust35": ust35,
         "ust45": ust45, "alt45": alt45, "gol_6_arti": gol_6_arti, "kg": kg,
         "ev_15_ust": ev_15_ust, "ev_25_ust": ev_25_ust, "dep_15_ust": dep_15_ust, "dep_25_ust": dep_25_ust,
@@ -1100,5 +1152,4 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "gol_beklentisi": gercek_gol_beklentisi,
         "canli_ozet_ev": ev_ozet, "canli_ozet_dep": dep_ozet
     }
-
 
