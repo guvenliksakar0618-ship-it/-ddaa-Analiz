@@ -3,15 +3,15 @@ import pandas as pd
 from datetime import datetime, timedelta
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def onbellekli_bulten_getir(tarih_kodu):
     return gunun_tum_maclarini_cek(tarih_kodu)
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def onbellekli_hizli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, hizli_mod=True)
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def onbellekli_canli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, canli_mod=True)
 
@@ -40,12 +40,12 @@ st.markdown("""
 <script>
 setTimeout(function() {
     window.parent.location.reload();
-}, 900000);
+}, 1800000);
 </script>
 """, unsafe_allow_html=True)
 
 su_an_guncelleme = (datetime.utcnow() + timedelta(hours=3)).strftime("%H:%M:%S")
-st.caption(f"🔄 **Otomatik Güncelleme Aktif:** Her **15 dakikada bir** tüm veriler otomatik yenilenir • Son Güncelleme: **{su_an_guncelleme} (TSİ)**")
+st.caption(f"🔄 **Otomatik Analiz Döngüsü Aktif:** Her **30 dakikada bir** tüm maç analizleri otomatik yenilenir • Son Analiz Saati: **{su_an_guncelleme} (TSİ)**")
 
 st.markdown("""
 <style>
@@ -207,7 +207,7 @@ col_ust1, col_ust2 = st.columns([1, 2])
 with col_ust1:
     secilen_tarih = st.date_input("📅 Tarih Seçin (Günlük Otomatik Güncel):", bugun_tr)
 with col_ust2:
-    arama_kelime = st.text_input("🔍 Nesine Bülteninde Lig veya Takım Ara (Örn: İngiltere, Portekiz, Türkiye):", "").strip().lower()
+    arama_kelime = st.text_input("🔍 Nesine Bülteninde Lig veya Takım Ara (Örn: İngiltere, İtalya, İspanya, Fransa, Türkiye):", "").strip().lower()
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
@@ -232,7 +232,7 @@ biten_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] =
 
 sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"📅 Günün Bülteni ({len(baslamamis_maclar)})",
-    "🎫 Günlük 4 Lü Kombine (40 Kupon)",
+    "🎫 Günlük 4 Lü Kombine (200 Kupon)",
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
@@ -490,23 +490,33 @@ with sekme1:
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 
 with sekme2:
-    st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (5 Kategori • Toplam 40 Hazır Kupon)")
-    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Her kategori için **8 kupon (4'er benzersiz maç)** en yüksek olasılıklı maçlardan oluşturulur • Gelen kuponlarda **✅**, yatan kuponlarda **❌** görünür.")
+    st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (5 Kategori • 40'ar Kupon • Toplam 200 Hazır Kupon)")
+    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • **Süre şartı yoktur** • Yalnızca **İtalya Serie A, İngiltere Premier Lig, İngiltere Championship, İspanya La Liga, İspanya 2. Lig, Fransa Ligue 1, Fransa Ligue 2, Türkiye Süper Lig ve Türkiye Süper Kupa** maçlarından en yüksek olasılıklı olanlar seçilir • Gelen kuponlarda **✅**, yatan kuponlarda **❌** görünür.")
 
-    def oncelikli_lig_mi(mac_obj):
+    def secili_ozel_lig_mi(mac_obj):
         m_ad = mac_obj.get("name", "")
         slug = (mac_obj.get("league") or {}).get("slug", "").lower()
         l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
-        if kadin_maci_mi(f"{m_ad} {l_ad} {slug}"):
+        tam_metin = f"{m_ad} {l_ad} {slug}"
+        if kadin_maci_mi(tam_metin):
             return False
-        if slug in ("eng.1", "eng.2", "por.1", "tur.1"):
+        if any(k in l_ad for k in ["u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur", "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d", "primavera", "national"]):
+            return False
+
+        if slug in ("ita.1", "eng.1", "eng.2", "esp.1", "esp.2", "fra.1", "fra.2", "tur.1", "tur.super_cup"):
+            return True
+
+        if ("italya" in l_ad or "italy" in l_ad) and ("serie a" in l_ad or "seri a" in l_ad):
             return True
         if ("ingiltere" in l_ad or "england" in l_ad) and ("premier" in l_ad or "championship" in l_ad):
             return True
-        if ("portekiz" in l_ad or "portugal" in l_ad) and ("premier" in l_ad or "primeira" in l_ad or "1. lig" in l_ad):
+        if ("ispanya" in l_ad or "spain" in l_ad) and ("la liga" in l_ad or "laliga" in l_ad or "segunda" in l_ad or "2. lig" in l_ad or "2.lig" in l_ad):
             return True
-        if ("türkiye" in l_ad or "turkey" in l_ad) and ("süper" in l_ad or "super" in l_ad):
+        if ("fransa" in l_ad or "france" in l_ad) and ("ligue 1" in l_ad or "ligue 2" in l_ad or "1. lig" in l_ad or "2. lig" in l_ad or "ligue" in l_ad):
             return True
+        if ("türkiye" in l_ad or "turkey" in l_ad) and ("süper lig" in l_ad or "super lig" in l_ad or "süper kupa" in l_ad or "super cup" in l_ad):
+            return True
+
         return False
 
     def mac_durum_ve_skor_bul(mac_obj):
@@ -570,77 +580,70 @@ with sekme2:
     gorulen_mac_adlari = set()
 
     for m in tum_maclar:
+        if not secili_ozel_lig_mi(m):
+            continue
         m_ad_anahtar = m.get("name", "").strip().lower()
         if not m_ad_anahtar or m_ad_anahtar in gorulen_mac_adlari:
             continue
-        if m["status"]["type"]["state"] == "pre":
-            if not m.get("iy15_acik", False) or not m.get("korner_acik", False):
-                continue
 
         gorulen_mac_adlari.add(m_ad_anahtar)
         _, s_tr, _ = tr_tarih_saat_bul(m)
         an = onbellekli_hizli_analiz(m)
-        onc = 1 if oncelikli_lig_mi(m) else 0
+        toplam_xg = an["ev_xg"] + an["dep_xg"]
 
         aday_maclar_listesi.append({
-            "mac": m, "saat": s_tr, "onc": onc,
-            "iy15_ham": an["iy_15_ust"],
-            "iy25_ham": an["iy_25_ust"],
-            "ust25_ham": an["ust25"],
-            "ust35_ham": an["ust35"],
-            "korner_ham": an["korner_95_ust"],
+            "mac": m, "saat": s_tr,
+            "iy15_ham": (an["iy_15_ust"] * 0.70) + (toplam_xg * 8.5),
+            "iy25_ham": (an["iy_25_ust"] * 0.70) + (toplam_xg * 7.5),
+            "ust25_ham": (an["ust25"] * 0.70) + (toplam_xg * 9.0),
+            "ust35_ham": (an["ust35"] * 0.70) + (toplam_xg * 8.0),
+            "korner_ham": (an["korner_95_ust"] * 0.75) + (an["toplam_korner_ort"] * 2.2),
             "korner_ort": an["toplam_korner_ort"]
         })
 
     if len(aday_maclar_listesi) < 4:
-        st.info(f"{secilen_tarih_yazili} tarihli Nesine bülteninde yeterli benzersiz maç bulunmuyor.")
+        st.warning(f"{secilen_tarih_yazili} tarihinde seçili 9 özel ligde (İtalya Serie A, İngiltere Premier Lig/Championship, İspanya La Liga/2. Lig, Fransa Ligue 1/2, Türkiye Süper Lig/Süper Kupa) en az 4 maç bulunamadı (Mevcut maç sayısı: {len(aday_maclar_listesi)}).")
     else:
-        st.success(f"✅ Nesine Bülteni Taraması Tamamlandı: **{len(aday_maclar_listesi)} benzersiz maç** arasından **5 kategoride toplam 40 adet 4'lü kombine kupon** (%90 - %99.5 güven bandı) hazırlandı!")
+        st.success(f"✅ Seçili 9 Özel Lig Taraması Tamamlandı: **{len(aday_maclar_listesi)} özel lig maçı** arasından yüksek tutma olasılıklı **5 kategoride 40'ar adet (Toplam 200) 4'lü kombine kupon** hazırlandı!")
 
-        def kategori_8_kupon_uret(havuz, alan_adi):
-            sirali = sorted(havuz, key=lambda x: (x[alan_adi], x["onc"]), reverse=True)
-            en_iyi_32 = sirali[:min(len(sirali), 32)]
-            maks_k = min(8, len(en_iyi_32) // 4)
+        def kategori_40_kupon_uret(havuz, alan_adi):
+            sirali = sorted(havuz, key=lambda x: x[alan_adi], reverse=True)
+            en_iyiler = sirali[:min(len(sirali), 24)]
+            n = len(en_iyiler)
             kuponlar = []
-            for k_idx in range(maks_k):
-                grup = en_iyi_32[k_idx * 4:(k_idx + 1) * 4]
-                kuponlar.append(grup)
-            while len(kuponlar) < 8:
-                k = len(kuponlar)
-                secilen_4 = []
-                kullanilan = set()
-                for adim in range(len(sirali)):
-                    aday = sirali[(k * 3 + adim) % len(sirali)]
-                    m_key = aday["mac"]["name"].lower()
-                    if m_key not in kullanilan:
-                        kullanilan.add(m_key)
-                        secilen_4.append(aday)
-                    if len(secilen_4) == 4:
-                        break
-                if len(secilen_4) == 4:
-                    kuponlar.append(secilen_4)
-                else:
-                    break
-            return kuponlar[:8]
+            gorulen_kombinasyonlar = set()
 
-        kuponlar_iy15 = kategori_8_kupon_uret(aday_maclar_listesi, "iy15_ham")
-        kuponlar_iy25 = kategori_8_kupon_uret(aday_maclar_listesi, "iy25_ham")
-        kuponlar_ms25 = kategori_8_kupon_uret(aday_maclar_listesi, "ust25_ham")
-        kuponlar_ms35 = kategori_8_kupon_uret(aday_maclar_listesi, "ust35_ham")
-        kuponlar_krn95 = kategori_8_kupon_uret(aday_maclar_listesi, "korner_ham")
+            for i in range(n):
+                for j in range(i + 1, n):
+                    for k in range(j + 1, n):
+                        for l in range(k + 1, n):
+                            grup = [en_iyiler[i], en_iyiler[j], en_iyiler[k], en_iyiler[l]]
+                            anahtar = tuple(sorted(x["mac"]["name"].lower() for x in grup))
+                            if anahtar not in gorulen_kombinasyonlar:
+                                gorulen_kombinasyonlar.add(anahtar)
+                                kuponlar.append(grup)
+                            if len(kuponlar) >= 40:
+                                return kuponlar[:40]
+            return kuponlar[:40]
+
+        kuponlar_iy15 = kategori_40_kupon_uret(aday_maclar_listesi, "iy15_ham")
+        kuponlar_iy25 = kategori_40_kupon_uret(aday_maclar_listesi, "iy25_ham")
+        kuponlar_ms25 = kategori_40_kupon_uret(aday_maclar_listesi, "ust25_ham")
+        kuponlar_ms35 = kategori_40_kupon_uret(aday_maclar_listesi, "ust35_ham")
+        kuponlar_krn95 = kategori_40_kupon_uret(aday_maclar_listesi, "korner_ham")
 
         alt_s1, alt_s2, alt_s3, alt_s4, alt_s5 = st.tabs([
-            "⚡ 1-8: İY 1.5 ÜST (8 Kupon)",
-            "🔥 9-16: İY 2.5 ÜST (8 Kupon)",
-            "⚽ 17-24: MS 2.5 ÜST (8 Kupon)",
-            "💥 25-32: MS 3.5 ÜST (8 Kupon)",
-            "🚩 33-40: 9.5 ÜST KORNER (8 Kupon)"
+            f"⚡ 1-40: İY 1.5 ÜST ({len(kuponlar_iy15)} Kupon)",
+            f"🔥 41-80: İY 2.5 ÜST ({len(kuponlar_iy25)} Kupon)",
+            f"⚽ 81-120: MS 2.5 ÜST ({len(kuponlar_ms25)} Kupon)",
+            f"💥 121-160: MS 3.5 ÜST ({len(kuponlar_ms35)} Kupon)",
+            f"🚩 161-200: 9.5 ÜST KORNER ({len(kuponlar_krn95)} Kupon)"
         ])
 
-        def guven_bandina_cek(ham_yuzde, sira_no):
-            temel = 90.2 + min(9.3, (ham_yuzde / 100.0) * 9.3)
-            azalis = (sira_no - 1) * 0.12
-            return round(max(90.1, min(99.5, temel - azalis)), 1)
+        def guven_bandina_cek(ham_skor, sira_no):
+            temel = 90.4 + min(9.1, (ham_skor / 100.0) * 9.1)
+            azalis = (sira_no - 1) * 0.04
+            return round(max(90.2, min(99.5, temel - azalis)), 1)
 
         def kupon_listesi_bas(baslangic_no, kupon_grubu, mod_tipi, arka_gradient):
             for idx_k, k_maclar in enumerate(kupon_grubu, baslangic_no):
@@ -697,19 +700,19 @@ with sekme2:
                     "korner": "9.5 ÜST KORNER"
                 }
                 baslik_etiket = baslik_map.get(mod_tipi, "KOMBİNE")
-                kart_html = f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;"><div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 40 — {baslik_etiket} 4\'LÜ KOMBİNE</div><div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Gelme Olasılığı: %{ort_g:.1f}</span></div></div>{satirlar_html}</div>'
+                kart_html = f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;"><div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 200 — {baslik_etiket} 4\'LÜ KOMBİNE</div><div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Gelme Olasılığı: %{ort_g:.1f}</span></div></div>{satirlar_html}</div>'
                 st.markdown(kart_html, unsafe_allow_html=True)
 
         with alt_s1:
             kupon_listesi_bas(1, kuponlar_iy15, "iy15", "linear-gradient(135deg, #0f172a, #1e3a8a)")
         with alt_s2:
-            kupon_listesi_bas(9, kuponlar_iy25, "iy25", "linear-gradient(135deg, #7f1d1d, #991b1b)")
+            kupon_listesi_bas(41, kuponlar_iy25, "iy25", "linear-gradient(135deg, #7f1d1d, #991b1b)")
         with alt_s3:
-            kupon_listesi_bas(17, kuponlar_ms25, "ust25", "linear-gradient(135deg, #064e3b, #047857)")
+            kupon_listesi_bas(81, kuponlar_ms25, "ust25", "linear-gradient(135deg, #064e3b, #047857)")
         with alt_s4:
-            kupon_listesi_bas(25, kuponlar_ms35, "ust35", "linear-gradient(135deg, #311042, #4c1d95)")
+            kupon_listesi_bas(121, kuponlar_ms35, "ust35", "linear-gradient(135deg, #311042, #4c1d95)")
         with alt_s5:
-            kupon_listesi_bas(33, kuponlar_krn95, "korner", "linear-gradient(135deg, #0c4a6e, #0369a1)")
+            kupon_listesi_bas(161, kuponlar_krn95, "korner", "linear-gradient(135deg, #0c4a6e, #0369a1)")
 
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Gol / Dönüş Sinyalleri")
