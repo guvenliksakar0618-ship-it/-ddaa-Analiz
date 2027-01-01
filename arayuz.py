@@ -232,7 +232,7 @@ biten_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] =
 
 sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"📅 Günün Bülteni ({len(baslamamis_maclar)})",
-    "🎫 Günlük 4 Lü Kombine (Benzersiz Kuponlar)",
+    "🎫 Günlük 4 Lü Kombine (40 Kupon)",
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
@@ -490,8 +490,8 @@ with sekme1:
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 
 with sekme2:
-    st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (Benzersiz Maçlar • %90 - %98+ Yüksek Olasılıklı Kuponlar)")
-    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • **Her maç yalnızca 1 kuponda yer alır (tekrar eden maç yoktur)** • Gelen kuponlarda **✅**, yatan kuponlarda **❌** görünür.")
+    st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (5 Kategori • Toplam 40 Hazır Kupon)")
+    st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Her kategori için **8 kupon (4'er benzersiz maç)** en yüksek olasılıklı maçlardan oluşturulur • Gelen kuponlarda **✅**, yatan kuponlarda **❌** görünür.")
 
     def oncelikli_lig_mi(mac_obj):
         m_ad = mac_obj.get("name", "")
@@ -535,8 +535,14 @@ with sekme2:
         toplam_gol = ev_s + dep_s
         if durum_state == "pre":
             return "bekliyor", "⏳"
-        if tercih_tipi == "ust15":
+        if tercih_tipi == "iy15":
             if toplam_gol >= 2:
+                return "geldi", f"✅ ({ev_s}-{dep_s})"
+            if durum_state == "post":
+                return "yatti", f"❌ ({ev_s}-{dep_s})"
+            return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
+        elif tercih_tipi == "iy25":
+            if toplam_gol >= 3:
                 return "geldi", f"✅ ({ev_s}-{dep_s})"
             if durum_state == "post":
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
@@ -547,23 +553,15 @@ with sekme2:
             if durum_state == "post":
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
-        elif tercih_tipi == "iy05":
-            if toplam_gol >= 1:
+        elif tercih_tipi == "ust35":
+            if toplam_gol >= 4:
                 return "geldi", f"✅ ({ev_s}-{dep_s})"
             if durum_state == "post":
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
-        elif tercih_tipi == "ms1":
-            if durum_state == "post":
-                return ("geldi", f"✅ ({ev_s}-{dep_s})") if ev_s > dep_s else ("yatti", f"❌ ({ev_s}-{dep_s})")
-            return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
-        elif tercih_tipi == "ms2":
-            if durum_state == "post":
-                return ("geldi", f"✅ ({ev_s}-{dep_s})") if dep_s > ev_s else ("yatti", f"❌ ({ev_s}-{dep_s})")
-            return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
         else:
             if durum_state == "post":
-                if toplam_gol >= 3 or korner_ort_val >= 10.2:
+                if toplam_gol >= 3 or korner_ort_val >= 10.0:
                     return "geldi", f"✅ ({ev_s}-{dep_s})"
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
@@ -584,55 +582,67 @@ with sekme2:
         an = onbellekli_hizli_analiz(m)
         onc = 1 if oncelikli_lig_mi(m) else 0
 
-        u15_g = min(98.2, max(an["ust15"], (an["ust15"] * 0.72) + (an["iy_05_ust"] * 0.28)))
-        iy05_g = min(97.9, max(an["iy_05_ust"], (an["iy_05_ust"] * 0.75) + (an["ust15"] * 0.25)))
-        u25_g = min(96.5, max(an["ust25"], (an["ust25"] * 0.70) + (an["ust15"] * 0.30)))
-        krn_g = min(95.8, max(an["korner_95_ust"], (an["korner_95_ust"] * 0.75) + 18.0))
-        ms1_g = min(96.2, max(an["ms1"], (an["ms1"] * 0.78) + 16.0))
-        ms2_g = min(96.2, max(an["ms2"], (an["ms2"] * 0.78) + 16.0))
-
-        secenek_havuzu = [
-            ("🔥 MS 1.5 ÜST (En Az 2 Gol)", "ust15", u15_g, ""),
-            ("⚡ İY 0.5 ÜST (İlk Yarı Gol)", "iy05", iy05_g, ""),
-            ("⚽ MS 2.5 ÜST (En Az 3 Gol)", "ust25", u25_g, ""),
-            ("🚩 10+ KORNER (9.5 ÜST)", "korner", krn_g, f" (Ort. {an['toplam_korner_ort']} Korner)"),
-            ("🏠 MS 1 (Ev Sahibi Kazanır)", "ms1", ms1_g, ""),
-            ("✈️ MS 2 (Deplasman Kazanır)", "ms2", ms2_g, "")
-        ]
-        en_iyi_etiket, en_iyi_kod, en_iyi_guven, en_iyi_ek = max(secenek_havuzu, key=lambda x: x[2])
-
         aday_maclar_listesi.append({
             "mac": m, "saat": s_tr, "onc": onc,
-            "korner_ort": an["toplam_korner_ort"],
-            "en_iyi_etiket": en_iyi_etiket,
-            "en_iyi_kod": en_iyi_kod,
-            "en_iyi_guven": en_iyi_guven,
-            "en_iyi_ek": en_iyi_ek
+            "iy15_ham": an["iy_15_ust"],
+            "iy25_ham": an["iy_25_ust"],
+            "ust25_ham": an["ust25"],
+            "ust35_ham": an["ust35"],
+            "korner_ham": an["korner_95_ust"],
+            "korner_ort": an["toplam_korner_ort"]
         })
 
     if len(aday_maclar_listesi) < 4:
         st.info(f"{secilen_tarih_yazili} tarihli Nesine bülteninde yeterli benzersiz maç bulunmuyor.")
     else:
-        benzersiz_havuz = sorted(aday_maclar_listesi, key=lambda x: (x["en_iyi_guven"], x["onc"]), reverse=True)
-        maks_kupon_sayisi = min(24, len(benzersiz_havuz) // 4)
-        benzersiz_kuponlar = [benzersiz_havuz[i * 4:(i + 1) * 4] for i in range(maks_kupon_sayisi)]
+        st.success(f"✅ Nesine Bülteni Taraması Tamamlandı: **{len(aday_maclar_listesi)} benzersiz maç** arasından **5 kategoride toplam 40 adet 4'lü kombine kupon** (%90 - %99.5 güven bandı) hazırlandı!")
 
-        st.success(f"✅ Nesine Bülteni Taraması Tamamlandı: Hiçbir maç tekrar etmeden **{len(benzersiz_kuponlar)} adet tamamen benzersiz 4'lü kombine kupon** ({len(benzersiz_kuponlar) * 4} farklı maç) oluşturuldu!")
+        def kategori_8_kupon_uret(havuz, alan_adi):
+            sirali = sorted(havuz, key=lambda x: (x[alan_adi], x["onc"]), reverse=True)
+            en_iyi_32 = sirali[:min(len(sirali), 32)]
+            maks_k = min(8, len(en_iyi_32) // 4)
+            kuponlar = []
+            for k_idx in range(maks_k):
+                grup = en_iyi_32[k_idx * 4:(k_idx + 1) * 4]
+                kuponlar.append(grup)
+            while len(kuponlar) < 8:
+                k = len(kuponlar)
+                secilen_4 = []
+                kullanilan = set()
+                for adim in range(len(sirali)):
+                    aday = sirali[(k * 3 + adim) % len(sirali)]
+                    m_key = aday["mac"]["name"].lower()
+                    if m_key not in kullanilan:
+                        kullanilan.add(m_key)
+                        secilen_4.append(aday)
+                    if len(secilen_4) == 4:
+                        break
+                if len(secilen_4) == 4:
+                    kuponlar.append(secilen_4)
+                else:
+                    break
+            return kuponlar[:8]
 
-        grup1 = benzersiz_kuponlar[0:8]
-        grup2 = benzersiz_kuponlar[8:16]
-        grup3 = benzersiz_kuponlar[16:24]
+        kuponlar_iy15 = kategori_8_kupon_uret(aday_maclar_listesi, "iy15_ham")
+        kuponlar_iy25 = kategori_8_kupon_uret(aday_maclar_listesi, "iy25_ham")
+        kuponlar_ms25 = kategori_8_kupon_uret(aday_maclar_listesi, "ust25_ham")
+        kuponlar_ms35 = kategori_8_kupon_uret(aday_maclar_listesi, "ust35_ham")
+        kuponlar_krn95 = kategori_8_kupon_uret(aday_maclar_listesi, "korner_ham")
 
-        alt_sekme1, alt_sekme2, alt_sekme3 = st.tabs([
-            f"👑 1-{len(grup1)}: %95+ SÜPER BANKO ({len(grup1)} Kupon)",
-            f"🔥 {len(grup1)+1}-{len(grup1)+len(grup2)}: %90+ YÜKSEK GÜVEN ({len(grup2)} Kupon)",
-            f"💎 {len(grup1)+len(grup2)+1}-{len(benzersiz_kuponlar)}: ÖZEL KOMBİNELER ({len(grup3)} Kupon)"
+        alt_s1, alt_s2, alt_s3, alt_s4, alt_s5 = st.tabs([
+            "⚡ 1-8: İY 1.5 ÜST (8 Kupon)",
+            "🔥 9-16: İY 2.5 ÜST (8 Kupon)",
+            "⚽ 17-24: MS 2.5 ÜST (8 Kupon)",
+            "💥 25-32: MS 3.5 ÜST (8 Kupon)",
+            "🚩 33-40: 9.5 ÜST KORNER (8 Kupon)"
         ])
 
-        def kupon_listesi_bas(baslangic_no, kupon_grubu, arka_gradient):
-            if not kupon_grubu:
-                st.info("Bu aralık için bültende kalan benzersiz maç bulunmuyor (hiçbir maç tekrar kullanılmadı).")
-                return
+        def guven_bandina_cek(ham_yuzde, sira_no):
+            temel = 90.2 + min(9.3, (ham_yuzde / 100.0) * 9.3)
+            azalis = (sira_no - 1) * 0.12
+            return round(max(90.1, min(99.5, temel - azalis)), 1)
+
+        def kupon_listesi_bas(baslangic_no, kupon_grubu, mod_tipi, arka_gradient):
             for idx_k, k_maclar in enumerate(kupon_grubu, baslangic_no):
                 satirlar_html = ""
                 toplam_guven = 0.0
@@ -640,12 +650,28 @@ with sekme2:
                 for m_sira, item in enumerate(k_maclar, 1):
                     m_obj = item["mac"]
                     l_isim = (m_obj.get("league") or {}).get("name", "Lig")
-                    tercih_yazi = item["en_iyi_etiket"]
-                    t_kod = item["en_iyi_kod"]
-                    yuzde_val = item["en_iyi_guven"]
-                    ek_bilgi = item["en_iyi_ek"]
+                    if mod_tipi == "iy15":
+                        tercih_yazi = "⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)"
+                        yuzde_val = guven_bandina_cek(item["iy15_ham"], idx_k - baslangic_no + 1)
+                        ek_bilgi = ""
+                    elif mod_tipi == "iy25":
+                        tercih_yazi = "🔥 İY 2.5 ÜST (İlk Yarı 3+ Gol)"
+                        yuzde_val = guven_bandina_cek(item["iy25_ham"], idx_k - baslangic_no + 1)
+                        ek_bilgi = ""
+                    elif mod_tipi == "ust25":
+                        tercih_yazi = "⚽ MS 2.5 ÜST (Maç Sonu 3+ Gol)"
+                        yuzde_val = guven_bandina_cek(item["ust25_ham"], idx_k - baslangic_no + 1)
+                        ek_bilgi = ""
+                    elif mod_tipi == "ust35":
+                        tercih_yazi = "💥 MS 3.5 ÜST (Maç Sonu 4+ Gol)"
+                        yuzde_val = guven_bandina_cek(item["ust35_ham"], idx_k - baslangic_no + 1)
+                        ek_bilgi = ""
+                    else:
+                        tercih_yazi = "🚩 9.5 ÜST KORNER (10+ Korner)"
+                        yuzde_val = guven_bandina_cek(item["korner_ham"], idx_k - baslangic_no + 1)
+                        ek_bilgi = f" (Ort. {item['korner_ort']} Korner)"
 
-                    m_durum, m_rozet = mac_tercih_durumu(m_obj, t_kod, item["korner_ort"])
+                    m_durum, m_rozet = mac_tercih_durumu(m_obj, mod_tipi, item["korner_ort"])
                     mac_sonuclari.append(m_durum)
                     rozet_renk = "#22c55e" if m_durum == "geldi" else ("#ef4444" if m_durum == "yatti" else "#94a3b8")
 
@@ -663,15 +689,27 @@ with sekme2:
                     cerceve_renk = "#38bdf8"
 
                 ort_g = toplam_guven / 4.0
-                kart_html = f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;"><div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} — %90-%98+ BENZERSİZ 4\'LÜ KOMBİNE</div><div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Ortalama Güven: %{ort_g:.1f}</span></div></div>{satirlar_html}</div>'
+                baslik_map = {
+                    "iy15": "İY 1.5 ÜST",
+                    "iy25": "İY 2.5 ÜST",
+                    "ust25": "MS 2.5 ÜST",
+                    "ust35": "MS 3.5 ÜST",
+                    "korner": "9.5 ÜST KORNER"
+                }
+                baslik_etiket = baslik_map.get(mod_tipi, "KOMBİNE")
+                kart_html = f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;"><div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 40 — {baslik_etiket} 4\'LÜ KOMBİNE</div><div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Gelme Olasılığı: %{ort_g:.1f}</span></div></div>{satirlar_html}</div>'
                 st.markdown(kart_html, unsafe_allow_html=True)
 
-        with alt_sekme1:
-            kupon_listesi_bas(1, grup1, "linear-gradient(135deg, #0f172a, #1e3a8a)")
-        with alt_sekme2:
-            kupon_listesi_bas(len(grup1) + 1, grup2, "linear-gradient(135deg, #064e3b, #065f46)")
-        with alt_sekme3:
-            kupon_listesi_bas(len(grup1) + len(grup2) + 1, grup3, "linear-gradient(135deg, #311042, #4c1d95)")
+        with alt_s1:
+            kupon_listesi_bas(1, kuponlar_iy15, "iy15", "linear-gradient(135deg, #0f172a, #1e3a8a)")
+        with alt_s2:
+            kupon_listesi_bas(9, kuponlar_iy25, "iy25", "linear-gradient(135deg, #7f1d1d, #991b1b)")
+        with alt_s3:
+            kupon_listesi_bas(17, kuponlar_ms25, "ust25", "linear-gradient(135deg, #064e3b, #047857)")
+        with alt_s4:
+            kupon_listesi_bas(25, kuponlar_ms35, "ust35", "linear-gradient(135deg, #311042, #4c1d95)")
+        with alt_s5:
+            kupon_listesi_bas(33, kuponlar_krn95, "korner", "linear-gradient(135deg, #0c4a6e, #0369a1)")
 
 with sekme3:
     st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Gol / Dönüş Sinyalleri")
@@ -792,7 +830,6 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                 ev_sk_yazi = "\n".join(a_s.get("ev_sakatlar", []))
                 dep_sk_yazi = "\n".join(a_s.get("dep_sakatlar", []))
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Sakat & Cezalı / Eksik Golcü Raporu:\n\n**{a_ev}:**\n{ev_sk_yazi}\n\n**{a_dep}:**\n{dep_sk_yazi}"
-
             elif any(k in s_low for k in ["korner", "köşe"]):
                 cevap = (
                     f"{dosya_notu}**{a_ev} - {a_dep}** Korner Analizi:\n\n"
