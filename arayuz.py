@@ -20,7 +20,7 @@ def kadin_maci_mi(metin):
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
     return any(k in m for k in yasakli)
 
-st.set_page_config(page_title="FutXG AI Analiz Paneli", page_icon="⚽", layout="wide")
+st.set_page_config(page_title="Futbol Analiz Paneli", page_icon="⚽", layout="wide")
 
 if "giris_yapildi" not in st.session_state:
     st.session_state["giris_yapildi"] = False
@@ -200,14 +200,10 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
     kart_html = f'<div class="ana-kart" style="border-left: 6px solid {cerceve};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><span style="color:#ef4444; font-weight:800;">● {dk_metin} | <span style="color:#64748b;">{lig_ad}</span></span><span style="background:#fee2e2; color:#dc2626; padding:4px 12px; border-radius:20px; font-weight:800; font-size:12px;">🔥 %{gol_beklenti:.0f} GOL BEKLENTİSİ</span></div><div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0;"><div style="font-size:16px; font-weight:700; color:#0f172a;">🏠 {ev_ad} vs ✈️ {dep_ad}</div><div style="background:#0f172a; color:#fff; padding:6px 14px; border-radius:8px; font-weight:800; font-size:18px;">{skor_metin}</div></div><div style="display:flex; justify-content:space-between; font-weight:800; font-size:14px; margin-top:8px;"><span style="color:#10b981;">Ev %{ev_yuzde:.0f}</span><span style="color:#ef4444;">%{dep_yuzde:.0f} Dep</span></div><div style="width:100%; height:10px; background:#e2e8f0; border-radius:6px; overflow:hidden; display:flex; margin:6px 0;"><div style="width:{ev_yuzde}%; background:#10b981;"></div><div style="width:{dep_yuzde}%; background:#ef4444;"></div></div><div style="font-size:12px; color:#64748b; margin-top:6px;">{ev_ozet} | {dep_ozet} — {mesaj}</div>{sinyal_kutu_html}</div>'
     st.markdown(kart_html, unsafe_allow_html=True)
 
-st.markdown("## ⚽ **FutXG** — Nesine Resmi Bülten & 3+ Gol Özel Yapay Zeka Analiz Sistemi")
+st.markdown("## ⚽ FUTBOL ANALİZ ⚽")
 
 bugun_tr = (datetime.utcnow() + timedelta(hours=3)).date()
-col_ust1, col_ust2 = st.columns([1, 2])
-with col_ust1:
-    secilen_tarih = st.date_input("📅 Tarih Seçin (Günlük Otomatik Güncel):", bugun_tr)
-with col_ust2:
-    arama_kelime = st.text_input("🔍 Nesine Bülteninde Lig veya Takım Ara (Örn: İngiltere, İtalya, İspanya, Fransa, Türkiye):", "").strip().lower()
+secilen_tarih = st.date_input("📅 Tarih Seçin (Günlük Otomatik Güncel):", bugun_tr)
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
@@ -220,11 +216,6 @@ tum_maclar = [
 ]
 
 tum_maclar_filtreli = tum_maclar
-if arama_kelime:
-    tum_maclar_filtreli = [
-        m for m in tum_maclar
-        if arama_kelime in m.get("name", "").lower() or arama_kelime in (m.get("league") or {}).get("name", "").lower()
-    ]
 
 baslamamis_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "pre"]
 canli_maclar = [m for m in tum_maclar_filtreli if m["status"]["type"]["state"] == "in"]
