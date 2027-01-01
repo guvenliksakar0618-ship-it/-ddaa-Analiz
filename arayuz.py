@@ -3,6 +3,18 @@ import pandas as pd
 from datetime import datetime, timedelta
 from motor import gunun_tum_maclarini_cek, gercek_veri_ve_analiz, tr_tarih_saat_bul
 
+@st.cache_data(ttl=90, show_spinner=False)
+def onbellekli_bulten_getir(tarih_kodu):
+    return gunun_tum_maclarini_cek(tarih_kodu)
+
+@st.cache_data(ttl=120, show_spinner=False)
+def onbellekli_hizli_analiz(mac_dict):
+    return gercek_veri_ve_analiz(mac_dict, hizli_mod=True)
+
+@st.cache_data(ttl=45, show_spinner=False)
+def onbellekli_canli_analiz(mac_dict):
+    return gercek_veri_ve_analiz(mac_dict, canli_mod=True)
+
 def kadin_maci_mi(metin):
     m = str(metin).lower()
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
@@ -23,6 +35,7 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("❌ Hatalı şifre!")
     st.stop()
+
 
 st.markdown("""
 <style>
@@ -149,6 +162,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
 def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
     with col:
         yuzde_str = f"%{yuzde:.2f}" if ondalik == 2 else f"%{yuzde:.0f}"
@@ -159,11 +173,28 @@ def renkli_kutu_ciz(col, baslik, yuzde, alt_etiket, arka_renk, ondalik=0):
         <div class="tahmin-alt">{alt_etiket}</div>
         """, unsafe_allow_html=True)
 
-def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet):
+def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep_yuzde, gol_beklenti, ev_ozet, dep_ozet, sinyal_dict=None):
     ev_baskin = ev_yuzde >= dep_yuzde
     cerceve = "#10b981" if ev_baskin else "#ef4444"
     baskin_takim = ev_ad if ev_baskin else dep_ad
     mesaj = f"⚽ <b>{baskin_takim}</b> ağır baskı kurdu, <b>gol an meselesi!</b>" if max(ev_yuzde, dep_yuzde) >= 62 else f"⏳ Oyun dengeli, <b>{baskin_takim}</b> hafif üstün."
+
+    sinyal_kutu_html = ""
+    if sinyal_dict:
+        s_baslik = sinyal_dict.get("sinyal_baslik", "")
+        s_oran = sinyal_dict.get("sinyal_oran", 0)
+        s_aciklama = sinyal_dict.get("sinyal_aciklama", "")
+        s_ozet = sinyal_dict.get("sinyal_detay_ozet", "")
+        sinyal_kutu_html = f"""
+        <div style="background:linear-gradient(135deg, #0f172a, #1e3a8a); color:#ffffff; border-radius:12px; padding:12px 16px; margin-top:12px; border:2px solid #f59e0b;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span style="color:#fde047; font-weight:900; font-size:15px;">{s_baslik}</span>
+                <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:3px 10px; border-radius:8px;">Sinyal Gücü: %{s_oran:.1f}</span>
+            </div>
+            <div style="font-size:12px; color:#e2e8f0; margin-top:4px;">{s_aciklama}</div>
+            <div style="font-size:11px; color:#93c5fd; margin-top:4px; font-weight:700;">{s_ozet}</div>
+        </div>
+        """
 
     st.markdown(f"""
     <div class="ana-kart" style="border-left: 6px solid {cerceve};">
@@ -184,6 +215,7 @@ def canli_baski_karti(dk_metin, lig_ad, ev_ad, dep_ad, skor_metin, ev_yuzde, dep
             <div style="width:{dep_yuzde}%; background:#ef4444;"></div>
         </div>
         <div style="font-size:12px; color:#64748b; margin-top:6px;">{ev_ozet} | {dep_ozet} — {mesaj}</div>
+        {sinyal_kutu_html}
     </div>
     """, unsafe_allow_html=True)
 
@@ -199,8 +231,7 @@ with col_ust2:
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
 
-with st.spinner("Nesine + Mackolik + Google canlı bülteni taranıyor ve maçlar saatine göre sıralanıyor..."):
-    tum_maclar_ham = gunun_tum_maclarini_cek(tarih_str)
+tum_maclar_ham = onbellekli_bulten_getir(tarih_str)
 
 tum_maclar = [
     m for m in tum_maclar_ham
@@ -225,6 +256,7 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
 
+
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
@@ -233,7 +265,7 @@ with sekme1:
         super_banko_adaylar = []
 
         for m in baslamamis_maclar:
-            hizli_an = gercek_veri_ve_analiz(m, hizli_mod=True)
+            hizli_an = onbellekli_hizli_analiz(m)
             ust25_p = hizli_an["ust25"]
             ust35_p = hizli_an["ust35"]
             _, saat_tr, tr_dt_val = tr_tarih_saat_bul(m)
@@ -292,6 +324,7 @@ with sekme1:
                 with hedef_col:
                     st.info(f"**🕒 {s_tr} | {m_on['name']}**\n\n🎯 **En Az 3 Gol (2.5 ÜST): %{u25:.1f}** | 4+ Gol: **%{u35:.1f}**")
 
+
         secenekler = {x[4]: x[5] for x in bol_gollu_adaylar}
         secim = st.selectbox(f"🟡 Maç Saatine Göre Sıralı Nesine Bülteni ({len(bol_gollu_adaylar)} Maç):", list(secenekler.keys()))
         mac = secenekler[secim]
@@ -336,6 +369,7 @@ with sekme1:
             </div>
         </div>
         """, unsafe_allow_html=True)
+
 
         st.markdown(f"""
         <div class="banko-kart">
@@ -403,6 +437,7 @@ with sekme1:
         renkli_kutu_ciz(r4c2, "1'DEN 2 (İY 1 / MS 2)", sonuc.get("iht_1_2", 0), "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #334155, #0f172a)", ondalik=2)
         renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc.get("iht_2_1", 0), "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
         renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc.get("iht_0_1", 0), "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
+
 
         with st.expander("🌤️ Maç Hava Durumu & Zemin Analizi (Maça 1 Saat Kala Resmi Saatlik Veri)", expanded=True):
             st.info(f"**{sonuc['hava_durum']}**\n\n{sonuc['hava_etki']}")
@@ -477,6 +512,7 @@ with sekme1:
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 
+
 with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (Toplam 24 Hazır Kupon)")
     st.caption(f"🕛 Her gün **00:00 (TSİ)** itibarıyla otomatik yenilenir ({secilen_tarih_yazili}) • Gelen kuponlarda **✅**, yatan kuponlarda **❌** işareti otomatik görünür.")
@@ -548,7 +584,7 @@ with sekme2:
             if not m.get("iy15_acik", False) or not m.get("korner_acik", False):
                 continue
         _, s_tr, _ = tr_tarih_saat_bul(m)
-        an = gercek_veri_ve_analiz(m, hizli_mod=True)
+        an = onbellekli_hizli_analiz(m)
         onc = 1 if oncelikli_lig_mi(m) else 0
         aday_maclar_listesi.append({
             "mac": m, "saat": s_tr, "onc": onc,
@@ -558,6 +594,7 @@ with sekme2:
             "ust25": an["ust25"],
             "karma_skor": (an["iy_15_ust"] + an["korner_95_ust"] + an["ust25"]) / 3.0
         })
+
 
     if len(aday_maclar_listesi) < 4:
         st.info(f"{secilen_tarih_yazili} tarihli Nesine bülteninde hem İY 1.5 Üst hem de Korner marketi açık olan yeterli maç bulunmuyor.")
@@ -592,6 +629,7 @@ with sekme2:
             "🚩 9-16: 10+ KORNER (8 Kupon)",
             "🔥 17-24: KARIŞIK ÖZEL (8 Kupon)"
         ])
+
 
         def kupon_listesi_bas(baslangic_no, kupon_grubu, mod_tipi, arka_gradient):
             for idx_k, k_maclar in enumerate(kupon_grubu, baslangic_no):
@@ -648,9 +686,11 @@ with sekme2:
         with alt_sekme3:
             kupon_listesi_bas(17, kuponlar_karisik, "karisik", "linear-gradient(135deg, #311042, #4c1d95)")
 
+
 with sekme3:
-    st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Baskı Durumu")
-    if st.button("🔄 Canlı Skorları ve Baskıyı Yenile", type="primary"):
+    st.subheader("🔴 Nesine Canlı Oynanan Maçlar & Dönüş Sinyalleri (İlk 11 + Hakem + Eksik + Kırmızı Kart)")
+    if st.button("🔄 Canlı Skorları ve Dönüş Sinyallerini Yenile", type="primary"):
+        st.cache_data.clear()
         st.rerun()
 
     if not canli_maclar:
@@ -664,10 +704,16 @@ with sekme3:
             c_skor = f"{c_ev_t.get('score', '0')} - {c_dep_t.get('score', '0')}"
             c_dk = cm["status"]["type"]["shortDetail"]
             c_lig = (cm.get("league") or {}).get("name", "Canlı Lig")
-            c_sonuc = gercek_veri_ve_analiz(cm)
+            c_sonuc = onbellekli_canli_analiz(cm)
             ev_h = c_sonuc["ev_hak"]
             gol_b = c_sonuc["gol_beklentisi"]
-            canli_baski_karti(c_dk, c_lig, c_ev, c_dep, c_skor, ev_h, 100 - ev_h, gol_b, c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"])
+            canli_baski_karti(
+                c_dk, c_lig, c_ev, c_dep, c_skor,
+                ev_h, 100 - ev_h, gol_b,
+                c_sonuc["canli_ozet_ev"], c_sonuc["canli_ozet_dep"],
+                c_sonuc.get("canli_sinyal")
+            )
+
 
 with sekme4:
     st.subheader(f"🏁 SONUÇLANAN FUTBOL MAÇLARI ({secilen_tarih_yazili})")
@@ -701,9 +747,10 @@ with sekme4:
             </div>
             """, unsafe_allow_html=True)
 
+
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel İlk 11 & Eski 11** kadrolarını, **%90-%95+ Güven Oranlı Süper Banko** maçları ve **3+ Gol / 10+ Korner** tahminlerini birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel İlk 11 & Eski 11** kadrolarını, **%90-%95+ Güven Oranlı Süper Banko** maçları ve **Canlı Dönüş Sinyallerini** birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -737,6 +784,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         st.session_state["ai_mesajlar"] = [{"rol": "ai", "icerik": "Sohbet temizlendi! Yeni sorunu sorabilir veya fotoğraf/dosya yükleyebilirsin."}]
         st.rerun()
 
+
     if gonder_btn and (soru.strip() or yuklenen_dosya is not None):
         dosya_ad = yuklenen_dosya.name if yuklenen_dosya else ""
         dosya_tip = yuklenen_dosya.type if yuklenen_dosya else ""
@@ -767,6 +815,8 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                     f"• **Beklenen Toplam Korner:** **{a_s['toplam_korner_ort']} Korner** (Ev: {a_s['ev_korner_ort']} | Dep: {a_s['dep_korner_ort']})\n"
                     f"• **10 ve Üzeri Korner (9.5 ÜST) Olasılığı:** **%{a_s['korner_95_ust']:.1f}**"
                 )
+
+
             elif any(k in s_low for k in ["skor", "kaç kaç"]):
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Skor Tahminim: 🏆 **{en_3arti}**"
             elif any(k in s_low for k in ["hava", "yağmur", "rüzgar", "zemin"]):
