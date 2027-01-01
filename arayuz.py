@@ -11,7 +11,7 @@ def onbellekli_bulten_getir(tarih_kodu):
 def onbellekli_hizli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, hizli_mod=True)
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def onbellekli_canli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict, canli_mod=True)
 
@@ -19,7 +19,6 @@ def kadin_maci_mi(metin):
     m = str(metin).lower()
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
     return any(k in m for k in yasakli)
-
 st.set_page_config(page_title="Futbol Analiz Paneli", page_icon="⚽", layout="wide")
 
 if "giris_yapildi" not in st.session_state:
@@ -207,7 +206,6 @@ secilen_tarih = st.date_input("📅 Tarih Seçin (Günlük Otomatik Güncel):", 
 
 tarih_str = secilen_tarih.strftime("%Y%m%d")
 secilen_tarih_yazili = secilen_tarih.strftime("%d.%m.%Y")
-
 tum_maclar_ham = onbellekli_bulten_getir(tarih_str)
 
 tum_maclar = [
@@ -315,6 +313,7 @@ with sekme1:
 
         en_guclu_3arti_skor = sonuc.get("en_yuksek_3arti_skor", sonuc["top3_skor"][0])
 
+
         st.markdown(f"""
         <div class="ana-kart">
             <div style="text-align:center; color:#64748b; font-size:13px; font-weight:700; margin-bottom:14px;">
@@ -353,7 +352,6 @@ with sekme1:
             </div>
         </div>
         """, unsafe_allow_html=True)
-
         st.markdown(f"""
         <div class="oran-kart">
             <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:10px;">
@@ -407,6 +405,7 @@ with sekme1:
         renkli_kutu_ciz(r4c3, "2'DEN 1 (İY 2 / MS 1)", sonuc.get("iht_2_1", 0), "Maç Sonucu Sürpriz Dönüş", "linear-gradient(135deg, #475569, #1e293b)", ondalik=2)
         renkli_kutu_ciz(r4c4, "0'DAN 1 (İY 0 / MS 1)", sonuc.get("iht_0_1", 0), "İlk Yarı Berabere / Ev Kazanır", "linear-gradient(135deg, #0369a1, #0c4a6e)", ondalik=2)
 
+
         with st.expander("🌤️ Maç Hava Durumu & Zemin Analizi (Maça 1 Saat Kala Resmi Saatlik Veri)", expanded=True):
             st.info(f"**{sonuc['hava_durum']}**\n\n{sonuc['hava_etki']}")
 
@@ -451,6 +450,7 @@ with sekme1:
                     for oyuncu in sonuc.get("dep_eski_11", []):
                         st.write(f"• {oyuncu}")
 
+
         with st.expander("📋 Son 6 Maç Analizi (Kendi Aralarında H2H & Rakipleriyle Son 6 Maç)", expanded=True):
             st.success(f"📊 **Son 6 Maç (18 Karşılaşma) 3+ Gol (2.5 ÜST) Gerçekleşme Oranı: %{sonuc['son6_ust_orani']:.1f}**")
             s6_1, s6_2, s6_3 = st.columns(3)
@@ -493,10 +493,8 @@ with sekme2:
             return False
         if any(k in l_ad for k in ["u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur", "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d", "primavera", "national"]):
             return False
-
         if slug in ("ita.1", "eng.1", "eng.2", "esp.1", "esp.2", "fra.1", "fra.2", "tur.1", "tur.super_cup"):
             return True
-
         if ("italya" in l_ad or "italy" in l_ad) and ("serie a" in l_ad or "seri a" in l_ad):
             return True
         if ("ingiltere" in l_ad or "england" in l_ad) and ("premier" in l_ad or "championship" in l_ad):
@@ -507,7 +505,6 @@ with sekme2:
             return True
         if ("türkiye" in l_ad or "turkey" in l_ad) and ("süper lig" in l_ad or "super lig" in l_ad or "süper kupa" in l_ad or "super cup" in l_ad):
             return True
-
         return False
 
     def mac_durum_ve_skor_bul(mac_obj):
@@ -519,6 +516,7 @@ with sekme2:
                 break
         st_type = (hedef_obj.get("status") or {}).get("type", {})
         durum_state = st_type.get("state", "pre")
+        short_det = str(st_type.get("shortDetail", "")).upper()
         comp = (hedef_obj.get("competitions") or [{}])[0]
         comps = comp.get("competitors") or []
         ev_s, dep_s = 0, 0
@@ -529,24 +527,36 @@ with sekme2:
                 ev_s = val_s
             else:
                 dep_s = val_s
-        return durum_state, ev_s, dep_s
+        iy_ev = int(hedef_obj.get("iy_skor_ev", -1))
+        iy_dep = int(hedef_obj.get("iy_skor_dep", -1))
+        return durum_state, ev_s, dep_s, iy_ev, iy_dep, short_det
 
     def mac_tercih_durumu(mac_obj, tercih_tipi, korner_ort_val):
-        durum_state, ev_s, dep_s = mac_durum_ve_skor_bul(mac_obj)
+        durum_state, ev_s, dep_s, iy_ev, iy_dep, short_det = mac_durum_ve_skor_bul(mac_obj)
         toplam_gol = ev_s + dep_s
         if durum_state == "pre":
             return "bekliyor", "⏳"
+
+        iy_biliniyor = (iy_ev >= 0 and iy_dep >= 0)
+        iy_toplam = (iy_ev + iy_dep) if iy_biliniyor else toplam_gol
+        dk_rakam = "".join([c for c in short_det.split("+")[0] if c.isdigit()])
+        iy_bitti = (durum_state == "post") or ("İY" in short_det) or ("HT" in short_det) or (dk_rakam.isdigit() and int(dk_rakam) >= 46)
+
         if tercih_tipi == "iy15":
-            if toplam_gol >= 2:
-                return "geldi", f"✅ ({ev_s}-{dep_s})"
-            if durum_state == "post":
-                return "yatti", f"❌ ({ev_s}-{dep_s})"
+            if iy_toplam >= 2:
+                etiket = f"İY {iy_ev}-{iy_dep}" if iy_biliniyor else f"{ev_s}-{dep_s}"
+                return "geldi", f"✅ ({etiket})"
+            if iy_bitti:
+                etiket = f"İY {iy_ev}-{iy_dep}" if iy_biliniyor else f"MS {ev_s}-{dep_s}"
+                return "yatti", f"❌ ({etiket})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
         elif tercih_tipi == "iy25":
-            if toplam_gol >= 3:
-                return "geldi", f"✅ ({ev_s}-{dep_s})"
-            if durum_state == "post":
-                return "yatti", f"❌ ({ev_s}-{dep_s})"
+            if iy_toplam >= 3:
+                etiket = f"İY {iy_ev}-{iy_dep}" if iy_biliniyor else f"{ev_s}-{dep_s}"
+                return "geldi", f"✅ ({etiket})"
+            if iy_bitti:
+                etiket = f"İY {iy_ev}-{iy_dep}" if iy_biliniyor else f"MS {ev_s}-{dep_s}"
+                return "yatti", f"❌ ({etiket})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
         elif tercih_tipi == "ust25":
             if toplam_gol >= 3:
@@ -566,6 +576,8 @@ with sekme2:
                     return "geldi", f"✅ ({ev_s}-{dep_s})"
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
+
+
 
     aday_maclar_listesi = []
     gorulen_mac_adlari = set()
@@ -847,4 +859,3 @@ with st.popover("🤖 FutXG Ai Sohbet"):
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
-
