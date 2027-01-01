@@ -66,15 +66,6 @@ st.markdown("""
         border: 2px solid #f59e0b;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
     }
-    .iy-ms-kart {
-        background: linear-gradient(135deg, #1e1b4b, #312e81);
-        color: #ffffff;
-        border-radius: 16px;
-        padding: 20px 24px;
-        margin-bottom: 18px;
-        border: 2px solid #818cf8;
-        box-shadow: 0 4px 18px rgba(49, 46, 129, 0.18);
-    }
     .tahmin-kutu {
         border-radius: 12px;
         padding: 16px 10px;
@@ -112,17 +103,6 @@ st.markdown("""
         border-radius: 8px;
         margin: 2px;
         border: 1px solid #cbd5e1;
-    }
-    .iy-ms-hap {
-        display: inline-block;
-        background-color: rgba(255, 255, 255, 0.14);
-        color: #ffffff;
-        font-weight: 800;
-        font-size: 13px;
-        padding: 6px 12px;
-        border-radius: 8px;
-        margin: 3px;
-        border: 1px solid #a5b4fc;
     }
     .saat-rozet {
         background-color: #e0f2fe;
@@ -322,25 +302,6 @@ with sekme1:
                     <span style="font-size:12px; color:#64748b;">{sonuc['dep_form']} | xG: <b>{sonuc['dep_xg']:.2f}</b></span>
                 </div>
             </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        en_iyi_iy_ms = sonuc.get("en_yuksek_iy_ms_3arti", sonuc.get("en_yuksek_iy_ms_skor", "İY 1:0 / MS 2:1"))
-        iy_ms_3arti_haplar = "".join([f"<span class='iy-ms-hap'>{x}</span>" for x in sonuc.get("top_iy_ms_3arti_skorlar", [])])
-        iy_ms_tum_haplar = "".join([f"<span class='iy-ms-hap'>{x}</span>" for x in sonuc.get("top_iy_ms_skorlar", [])])
-
-        st.markdown(f"""
-        <div class="iy-ms-kart">
-            <div style="font-size:13px; font-weight:800; color:#c7d2fe; margin-bottom:6px;">
-                🎯 İLK YARI SKOR - MAÇ SONU SKOR TAHMİNLERİ (3+ GOL & GENEL SENARYOLAR)
-            </div>
-            <div style="font-size:21px; font-weight:900; color:#fde047; margin-bottom:10px;">
-                🏆 En Güçlü İY / MS Skor Tahmini: {en_iyi_iy_ms}
-            </div>
-            <div style="font-size:12px; color:#e0e7ff; font-weight:700; margin-bottom:4px;">🔥 En Az 3 Gol (2.5 ÜST) İY Skor / MS Skor Kombinasyonları:</div>
-            <div style="margin-bottom:10px;">{iy_ms_3arti_haplar}</div>
-            <div style="font-size:12px; color:#c7d2fe; font-weight:700; margin-bottom:4px;">📊 Genel En Yüksek Olasılıklı İY Skor / MS Skor Tahminleri:</div>
-            <div>{iy_ms_tum_haplar}</div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -706,7 +667,6 @@ with st.popover("🤖 FutXG Ai Sohbet"):
         if aktif:
             a_ev, a_dep, a_s = aktif
             en_3arti = a_s.get("en_yuksek_3arti_skor", a_s["top3_skor"][0])
-            en_iy_ms = a_s.get("en_yuksek_iy_ms_3arti", "İY 1:0 / MS 2:1")
             if any(k in s_low for k in ["sakat", "cezalı", "eksik", "golcü"]):
                 ev_sk_yazi = "\n".join(a_s.get("ev_sakatlar", []))
                 dep_sk_yazi = "\n".join(a_s.get("dep_sakatlar", []))
@@ -717,12 +677,8 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                     f"• **Beklenen Toplam Korner:** **{a_s['toplam_korner_ort']} Korner** (Ev: {a_s['ev_korner_ort']} | Dep: {a_s['dep_korner_ort']})\n"
                     f"• **10 ve Üzeri Korner (9.5 ÜST) Olasılığı:** **%{a_s['korner_95_ust']:.1f}**"
                 )
-            elif any(k in s_low for k in ["iy", "ilk yarı", "skor", "kaç kaç"]):
-                cevap = (
-                    f"{dosya_notu}**{a_ev} - {a_dep}** İlk Yarı / Maç Sonu Skor Tahminim:\n\n"
-                    f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
-                    f"• **3+ Gol MS Skoru:** **{en_3arti}**"
-                )
+            elif any(k in s_low for k in ["skor", "kaç kaç"]):
+                cevap = f"{dosya_notu}**{a_ev} - {a_dep}** En Güçlü 3+ Gol Skor Tahminim: 🏆 **{en_3arti}**"
             elif any(k in s_low for k in ["hakem", "yönet", "kart"]):
                 cevap = f"{dosya_notu}**{a_ev} - {a_dep}** Hakem Raporu:\n\n{a_s['hakem_analiz']}"
             elif any(k in s_low for k in ["hava", "yağmur", "rüzgar", "zemin"]):
@@ -731,7 +687,7 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                 cevap = (
                     f"{dosya_notu}**{a_ev} vs {a_dep}** Güncel Kadro, Hakem & 3+ Gol Özeti:\n\n"
                     f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **10+ Korner (9.5 ÜST):** %{a_s['korner_95_ust']:.1f}\n"
-                    f"• **En Güçlü İY / MS Skoru:** 🏆 **{en_iy_ms}**\n"
+                    f"• **En Güçlü 3+ Gol Skoru:** 🏆 **{en_3arti}**\n"
                     f"• **Hava & Hakem:** {a_s['hava_durum']} • {a_s['hakem_ad']}"
                 )
         else:
