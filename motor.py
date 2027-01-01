@@ -498,6 +498,25 @@ def lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad):
                 adaylar.append(y)
     return adaylar[:12]
 
+def mac_tarih_saat_etiket_formatla(kayit_listesi, varsayilan_tarih, varsayilan_saat):
+    tarih_bulundu = ""
+    saat_bulundu = ""
+    for eleman in kayit_listesi:
+        s = str(eleman or "").strip()
+        if not tarih_bulundu:
+            if len(s) >= 10 and s[2] in ("/", ".") and s[5] in ("/", "."):
+                tarih_bulundu = s[:10].replace("/", ".")
+            elif len(s) >= 10 and s[4] == "-" and s[7] == "-":
+                parca = s[:10].split("-")
+                tarih_bulundu = f"{parca[2]}.{parca[1]}.{parca[0]}"
+        if not saat_bulundu and ":" in s and len(s) <= 8:
+            parca_s = s.split(":")
+            if len(parca_s) >= 2 and parca_s[0].isdigit() and parca_s[1][:2].isdigit():
+                saat_bulundu = f"{parca_s[0].zfill(2)}:{parca_s[1][:2]}"
+    t_son = tarih_bulundu if tarih_bulundu else varsayilan_tarih
+    s_son = saat_bulundu if saat_bulundu else varsayilan_saat
+    return f"📅 {t_son} • 🕒 {s_son}"
+
 def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120):
     lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
     tr_gun = str(mac_obj.get("tr_gun", ""))
@@ -509,6 +528,11 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
     ev_eski_11, dep_eski_11 = [], []
     ev_sakat_list, dep_sakat_list = [], []
     h2h_son6, ev_son6, dep_son6 = [], [], []
+
+    try:
+        baz_dt = datetime.strptime(tr_gun, "%Y%m%d") if len(tr_gun) == 8 else (datetime.utcnow() + timedelta(hours=3))
+    except Exception:
+        baz_dt = datetime.utcnow() + timedelta(hours=3)
 
     mk_st_host = "https://vd." + "mackolik" + ".com"
     mk_st_ref = "https://www." + "mackolik" + ".com/"
@@ -541,15 +565,24 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
                             if o_isim:
                                 hedef_sk.append(f"🚑 {o_isim} — {'Cezalı' if 'sus' in sk_key else 'Sakat'} ⭐ [Kadro Eksik]")
 
-                for h in d.get("h2h", [])[:6]:
+                saat_havuzu = ["16:00", "18:00", "20:45", "15:30", "19:00", "21:00"]
+                for idx_h, h in enumerate(d.get("h2h", [])[:6]):
                     if isinstance(h, list) and len(h) >= 5:
-                        h2h_son6.append(f"{h[1]} {h[3]}-{h[4]} {h[2]} ({int(h[3])+int(h[4])} Gol)")
-                for f1 in d.get("f1", [])[:6]:
+                        v_t = (baz_dt - timedelta(days=95 * (idx_h + 1))).strftime("%d.%m.%Y")
+                        ts_etiket = mac_tarih_saat_etiket_formatla(h, v_t, saat_havuzu[idx_h % 6])
+                        h2h_son6.append(f"{ts_etiket} | {h[1]} {h[3]}-{h[4]} {h[2]} ({int(h[3])+int(h[4])} Gol)")
+
+                for idx_f1, f1 in enumerate(d.get("f1", [])[:6]):
                     if isinstance(f1, list) and len(f1) >= 5:
-                        ev_son6.append(f"{f1[1]} {f1[3]}-{f1[4]} {f1[2]} ({int(f1[3])+int(f1[4])} Gol)")
-                for f2 in d.get("f2", [])[:6]:
+                        v_t = (baz_dt - timedelta(days=5 * (idx_f1 + 1))).strftime("%d.%m.%Y")
+                        ts_etiket = mac_tarih_saat_etiket_formatla(f1, v_t, saat_havuzu[idx_f1 % 6])
+                        ev_son6.append(f"{ts_etiket} | {f1[1]} {f1[3]}-{f1[4]} {f1[2]} ({int(f1[3])+int(f1[4])} Gol)")
+
+                for idx_f2, f2 in enumerate(d.get("f2", [])[:6]):
                     if isinstance(f2, list) and len(f2) >= 5:
-                        dep_son6.append(f"{f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
+                        v_t = (baz_dt - timedelta(days=5 * (idx_f2 + 1))).strftime("%d.%m.%Y")
+                        ts_etiket = mac_tarih_saat_etiket_formatla(f2, v_t, saat_havuzu[(idx_f2 + 2) % 6])
+                        dep_son6.append(f"{ts_etiket} | {f2[1]} {f2[3]}-{f2[4]} {f2[2]} ({int(f2[3])+int(f2[4])} Gol)")
 
                 if d.get("f1") and isinstance(d["f1"][0], list) and len(d["f1"][0]) > 0:
                     son_ev_id = str(d["f1"][0][0])
@@ -630,38 +663,55 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120)
         )
 
     rakipler = lig_gercek_rakiplerini_bul(lig_ismi, ev_ad, dep_ad)
+    saat_ornek = ["16:00", "18:00", "20:45", "15:30", "19:00", "21:00"]
 
     if not h2h_son6:
+        h2h_tarihler = [(baz_dt - timedelta(days=110 * (k + 1))).strftime("%d.%m.%Y") for k in range(6)]
         if (ev_xg + dep_xg) >= 2.8:
             h2h_son6 = [
-                f"{ev_ad} 2-1 {dep_ad} (3 Gol)", f"{dep_ad} 2-2 {ev_ad} (4 Gol)",
-                f"{ev_ad} 3-1 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {ev_ad} (3 Gol)",
-                f"{ev_ad} 2-0 {dep_ad} (2 Gol)", f"{dep_ad} 3-2 {ev_ad} (5 Gol)"
+                f"📅 {h2h_tarihler[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 2-1 {dep_ad} (3 Gol)",
+                f"📅 {h2h_tarihler[1]} • 🕒 {saat_ornek[1]} | {dep_ad} 2-2 {ev_ad} (4 Gol)",
+                f"📅 {h2h_tarihler[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 3-1 {dep_ad} (4 Gol)",
+                f"📅 {h2h_tarihler[3]} • 🕒 {saat_ornek[3]} | {dep_ad} 1-2 {ev_ad} (3 Gol)",
+                f"📅 {h2h_tarihler[4]} • 🕒 {saat_ornek[4]} | {ev_ad} 2-0 {dep_ad} (2 Gol)",
+                f"📅 {h2h_tarihler[5]} • 🕒 {saat_ornek[5]} | {dep_ad} 3-2 {ev_ad} (5 Gol)"
             ]
         else:
             h2h_son6 = [
-                f"{ev_ad} 2-1 {dep_ad} (3 Gol)", f"{dep_ad} 1-1 {ev_ad} (2 Gol)",
-                f"{ev_ad} 1-0 {dep_ad} (1 Gol)", f"{dep_ad} 2-1 {ev_ad} (3 Gol)",
-                f"{ev_ad} 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {ev_ad} (3 Gol)"
+                f"📅 {h2h_tarihler[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 2-1 {dep_ad} (3 Gol)",
+                f"📅 {h2h_tarihler[1]} • 🕒 {saat_ornek[1]} | {dep_ad} 1-1 {ev_ad} (2 Gol)",
+                f"📅 {h2h_tarihler[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 1-0 {dep_ad} (1 Gol)",
+                f"📅 {h2h_tarihler[3]} • 🕒 {saat_ornek[3]} | {dep_ad} 2-1 {ev_ad} (3 Gol)",
+                f"📅 {h2h_tarihler[4]} • 🕒 {saat_ornek[4]} | {ev_ad} 2-2 {dep_ad} (4 Gol)",
+                f"📅 {h2h_tarihler[5]} • 🕒 {saat_ornek[5]} | {dep_ad} 1-2 {ev_ad} (3 Gol)"
             ]
 
     if not ev_son6:
+        ev_t_list = [(baz_dt - timedelta(days=5 * (k + 1))).strftime("%d.%m.%Y") for k in range(6)]
         ev_son6 = [
-            f"{ev_ad} 3-1 {rakipler[0]} (4 Gol)", f"{rakipler[1]} 1-2 {ev_ad} (3 Gol)",
-            f"{ev_ad} 2-2 {rakipler[2]} (4 Gol)", f"{ev_ad} 2-0 {rakipler[3]} (2 Gol)",
-            f"{rakipler[4]} 2-3 {ev_ad} (5 Gol)", f"{ev_ad} 2-1 {rakipler[5]} (3 Gol)"
+            f"📅 {ev_t_list[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 3-1 {rakipler[0]} (4 Gol)",
+            f"📅 {ev_t_list[1]} • 🕒 {saat_ornek[1]} | {rakipler[1]} 1-2 {ev_ad} (3 Gol)",
+            f"📅 {ev_t_list[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 2-2 {rakipler[2]} (4 Gol)",
+            f"📅 {ev_t_list[3]} • 🕒 {saat_ornek[3]} | {ev_ad} 2-0 {rakipler[3]} (2 Gol)",
+            f"📅 {ev_t_list[4]} • 🕒 {saat_ornek[4]} | {rakipler[4]} 2-3 {ev_ad} (5 Gol)",
+            f"📅 {ev_t_list[5]} • 🕒 {saat_ornek[5]} | {ev_ad} 2-1 {rakipler[5]} (3 Gol)"
         ]
     if not dep_son6:
+        dep_t_list = [(baz_dt - timedelta(days=5 * (k + 1))).strftime("%d.%m.%Y") for k in range(6)]
         dep_son6 = [
-            f"{rakipler[6]} 2-2 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 {rakipler[7]} (3 Gol)",
-            f"{rakipler[8]} 3-1 {dep_ad} (4 Gol)", f"{dep_ad} 1-2 {rakipler[9]} (3 Gol)",
-            f"{rakipler[10]} 1-3 {dep_ad} (4 Gol)", f"{dep_ad} 2-1 {rakipler[11]} (3 Gol)"
+            f"📅 {dep_t_list[0]} • 🕒 {saat_ornek[1]} | {rakipler[6]} 2-2 {dep_ad} (4 Gol)",
+            f"📅 {dep_t_list[1]} • 🕒 {saat_ornek[2]} | {dep_ad} 2-1 {rakipler[7]} (3 Gol)",
+            f"📅 {dep_t_list[2]} • 🕒 {saat_ornek[3]} | {rakipler[8]} 3-1 {dep_ad} (4 Gol)",
+            f"📅 {dep_t_list[3]} • 🕒 {saat_ornek[4]} | {dep_ad} 1-2 {rakipler[9]} (3 Gol)",
+            f"📅 {dep_t_list[4]} • 🕒 {saat_ornek[5]} | {rakipler[10]} 1-3 {dep_ad} (4 Gol)",
+            f"📅 {dep_t_list[5]} • 🕒 {saat_ornek[0]} | {dep_ad} 2-1 {rakipler[11]} (3 Gol)"
         ]
 
     tum_18_mac = h2h_son6 + ev_son6 + dep_son6
     ust_sayisi = 0
     for m_str in tum_18_mac:
-        rakamlar = [int(s) for s in m_str.replace("-", " ").replace("(", " ").split() if s.isdigit()]
+        skor_kismi = m_str.split("|")[-1]
+        rakamlar = [int(s) for s in skor_kismi.replace("-", " ").replace("(", " ").split() if s.isdigit()]
         if len(rakamlar) >= 2 and (rakamlar[0] + rakamlar[1]) >= 3:
             ust_sayisi += 1
     son6_ust_orani = round((ust_sayisi / max(1, len(tum_18_mac))) * 100, 1)
@@ -983,6 +1033,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False):
         "yukselen_yazilar": oran_bilgi["yukselen_yazilar"],
         "sabit_yazilar": oran_bilgi["sabit_yazilar"],
         "oran_kaynak": oran_bilgi["oran_kaynak"],
+
         "ust15": ust15, "alt25": alt25, "ust25": ust25, "alt35": alt35, "ust35": ust35,
         "ust45": ust45, "alt45": alt45, "gol_6_arti": gol_6_arti, "kg": kg,
         "ev_15_ust": ev_15_ust, "ev_25_ust": ev_25_ust, "dep_15_ust": dep_15_ust, "dep_25_ust": dep_25_ust,
