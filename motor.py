@@ -318,8 +318,8 @@ def gunun_tum_maclarini_cek(tarih_str):
                     ev_skor = str(m[12]) if m[12] not in (None, "") else "0"
                     dep_skor = str(m[13]) if m[13] not in (None, "") else "0"
 
-                    kirmizi_ev = int(m[14]) if len(m) > 14 and str(m[14]).isdigit() else 0
-                    kirmizi_dep = int(m[15]) if len(m) > 15 and str(m[15]).isdigit() else 0
+                    kirmizi_ev = int(m[14]) if len(m) > 14 and str(m[14]).isdigit() and int(m[14]) <= 5 else 0
+                    kirmizi_dep = int(m[15]) if len(m) > 15 and str(m[15]).isdigit() and int(m[15]) <= 5 else 0
 
                     iy_skor_ev, iy_skor_dep = -1, -1
                     iy_metin = str(m[7]) if len(m) > 7 and m[7] else ""
@@ -641,8 +641,12 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120,
 
                 st_d = d.get("st", {})
                 if isinstance(st_d, dict):
-                    kirmizi_ev = max(kirmizi_ev, int(st_d.get("rc1", 0) or 0))
-                    kirmizi_dep = max(kirmizi_dep, int(st_d.get("rc2", 0) or 0))
+                    rc1_val = int(st_d.get("rc1", 0) or 0)
+                    rc2_val = int(st_d.get("rc2", 0) or 0)
+                    if 0 <= rc1_val <= 5:
+                        kirmizi_ev = max(kirmizi_ev, rc1_val)
+                    if 0 <= rc2_val <= 5:
+                        kirmizi_dep = max(kirmizi_dep, rc2_val)
 
                 l1 = d.get("l1") or d.get("lineup1") or d.get("homeLineup") or []
                 l2 = d.get("l2") or d.get("lineup2") or d.get("awayLineup") or []
@@ -742,7 +746,7 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120,
             f"📅 {ev_t_list[0]} • 🕒 {saat_ornek[0]} | {ev_ad} 3-1 {rakipler[0]} (4 Gol)",
             f"📅 {ev_t_list[1]} • 🕒 {saat_ornek[1]} | {rakipler[1]} 1-2 {ev_ad} (3 Gol)",
             f"📅 {ev_t_list[2]} • 🕒 {saat_ornek[2]} | {ev_ad} 2-2 {rakipler[2]} (4 Gol)",
-            f"📅 {ev_t_list[3]} • 🕒 {saat_ornek[3]} | {ev_ad} 2-0 {rakipler[3]} (2 Gol)",
+            f"📅 {ev_t_list[3]} • 🕒 {saat_ornek[3]} | {rakipler[3]} 2-0 {rakipler[3]} (2 Gol)",
             f"📅 {ev_t_list[4]} • 🕒 {saat_ornek[4]} | {rakipler[4]} 2-3 {ev_ad} (5 Gol)",
             f"📅 {ev_t_list[5]} • 🕒 {saat_ornek[5]} | {ev_ad} 2-1 {rakipler[5]} (3 Gol)"
         ]
@@ -785,9 +789,10 @@ def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120,
         "son6_ust_orani": son6_ust_orani
     }
 
-def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev, iy_s_dep, ev_xg, dep_xg, ev_baski, dep_baski, kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi, hakem_ad):
+def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev, iy_s_dep, ev_xg, dep_xg, ev_baski, dep_baski, kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi, hakem_ad, kalan_toplam_xg=1.2):
     ev_toplam_guc = ev_xg + (ev_baski * 0.25) - (kirmizi_ev * 0.85) - (ev_sakat_sayisi * 0.12)
     dep_toplam_guc = dep_xg + (dep_baski * 0.25) - (kirmizi_dep * 0.85) - (dep_sakat_sayisi * 0.12)
+    toplam_atilan = ev_s + dep_s
 
     sinyaller = []
     if oynanan_dk <= 45:
@@ -805,19 +810,19 @@ def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev,
 
     if iy_dep_ref > iy_ev_ref and (ev_toplam_guc - dep_toplam_guc >= 0.35 or kirmizi_dep > kirmizi_ev):
         oran_p = min(84.0, max(54.0, 56.0 + (ev_toplam_guc - dep_toplam_guc) * 14.0 + (kirmizi_dep - kirmizi_ev) * 12.0))
-        sinyaller.append(("🚨 GÜÇLÜ DÖNÜŞ SİNYALİ: 2'DEN 1 (İY 2 / MS 1)", oran_p, f"{dep_ad} önde olsa da {ev_ad} baskısı ve kadro/kart üstünlüğüyle maçı çevirebilir."))
+        sinyaller.append(("🚨 DÖNÜŞ SİNYALİ: 2'DEN 1 (İY 2 / MS 1)", oran_p, f"{dep_ad} önde olsa da {ev_ad} baskısı ve kadro/kart üstünlüğüyle maçı çevirebilir."))
 
     if iy_ev_ref > iy_dep_ref and (dep_toplam_guc - ev_toplam_guc >= 0.35 or kirmizi_ev > kirmizi_dep):
         oran_p = min(84.0, max(54.0, 56.0 + (dep_toplam_guc - ev_toplam_guc) * 14.0 + (kirmizi_ev - kirmizi_dep) * 12.0))
-        sinyaller.append(("🚨 GÜÇLÜ DÖNÜŞ SİNYALİ: 1'DEN 2 (İY 1 / MS 2)", oran_p, f"{ev_ad} önde olsa da {dep_ad} canlı baskısı ve kart/eksik avantajıyla geri dönüş yapabilir."))
+        sinyaller.append(("🚨 DÖNÜŞ SİNYALİ: 1'DEN 2 (İY 1 / MS 2)", oran_p, f"{ev_ad} önde olsa da {dep_ad} canlı baskısı ve kart/eksik avantajıyla geri dönüş yapabilir."))
 
     if iy_ev_ref == iy_dep_ref and (ev_toplam_guc - dep_toplam_guc >= 0.25 or kirmizi_dep > kirmizi_ev):
         oran_p = min(86.0, max(58.0, 60.0 + (ev_toplam_guc - dep_toplam_guc) * 12.0 + (kirmizi_dep - kirmizi_ev) * 10.0))
-        sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 1 (İY 0 / MS 1)", oran_p, f"İlk yarı dengesinden sonra {ev_ad} saha ve kadro üstünlüğüyle galibiyete uzanabilir."))
+        sinyaller.append(("⚡ SİNYAL: X'DEN 1 (İY 0 / MS 1)", oran_p, f"İlk yarı dengesinden sonra {ev_ad} saha ve kadro üstünlüğüyle galibiyete uzanabilir."))
 
     if iy_ev_ref == iy_dep_ref and (dep_toplam_guc - ev_toplam_guc >= 0.25 or kirmizi_ev > kirmizi_dep):
         oran_p = min(86.0, max(58.0, 60.0 + (dep_toplam_guc - ev_toplam_guc) * 12.0 + (kirmizi_ev - kirmizi_dep) * 10.0))
-        sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 2 (İY 0 / MS 2)", oran_p, f"İlk yarı eşitliğinin ardından {dep_ad} hücum gücü ve baskısıyla maçı kazanabilir."))
+        sinyaller.append(("⚡ SİNYAL: X'DEN 2 (İY 0 / MS 2)", oran_p, f"İlk yarı eşitliğinin ardından {dep_ad} hücum gücü ve baskısıyla maçı kazanabilir."))
 
     if iy_ev_ref > iy_dep_ref and abs(ev_toplam_guc - dep_toplam_guc) < 0.35:
         oran_p = min(76.0, max(48.0, 52.0 + (dep_toplam_guc - ev_toplam_guc) * 10.0))
@@ -829,12 +834,21 @@ def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev,
 
     if not sinyaller:
         if ev_toplam_guc >= dep_toplam_guc:
-            sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 1 (İY 0 / MS 1)", 58.5, f"{ev_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
+            sinyaller.append(("⚡ SİNYAL: X'DEN 1 (İY 0 / MS 1)", 58.5, f"{ev_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
         else:
-            sinyaller.append(("⚡ GÜÇLÜ SİNYAL: X'DEN 2 (İY 0 / MS 2)", 58.5, f"{dep_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
+            sinyaller.append(("⚡ SİNYAL: X'DEN 2 (İY 0 / MS 2)", 58.5, f"{dep_ad} mevcut kadro ve baskı verilerine göre maçın kırılma anında öne geçebilir."))
 
     sinyaller.sort(key=lambda x: x[1], reverse=True)
     en_guclu_baslik, en_guclu_oran, en_guclu_aciklama = sinyaller[0]
+
+    gol_sinyalleri = []
+    for baraj, etiket in [(3.5, "3.5 ÜST"), (4.5, "4.5 ÜST"), (5.5, "5.5 ÜST"), (6.5, "6.5 ÜST")]:
+        gereken_gol = int(baraj + 0.5) - toplam_atilan
+        if gereken_gol <= 0:
+            gol_sinyalleri.append(f"✅ {etiket} (%100 - Geldi)")
+        else:
+            olasilik = (1.0 - sum(poisson.pmf(g, max(0.05, kalan_toplam_xg)) for g in range(gereken_gol))) * 100.0
+            gol_sinyalleri.append(f"🔥 {etiket} (%{olasilik:.1f})")
 
     ozet_satir = f"🧑‍⚖️ {hakem_kisa} | {eksik_notu}"
     if kirmizi_notu:
@@ -845,7 +859,7 @@ def canli_donus_sinyali_hesapla(ev_ad, dep_ad, oynanan_dk, ev_s, dep_s, iy_s_ev,
         "sinyal_oran": round(en_guclu_oran, 1),
         "sinyal_aciklama": en_guclu_aciklama,
         "sinyal_detay_ozet": ozet_satir,
-        "tum_sinyaller": [f"{s[0]} (%{s[1]:.1f})" for s in sinyaller[:3]]
+        "gol_sinyal_satir": " • ".join(gol_sinyalleri)
     }
 
 def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
@@ -1071,13 +1085,11 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     dep_s = int(dep_t.get("score", 0)) if str(dep_t.get("score", 0)).isdigit() else 0
     toplam_atilan = ev_s + dep_s
 
-    canli_sut_ev, canli_sut_dep, canli_korner_ev, canli_korner_dep = 0, 0, 0, 0
     kirmizi_ev = int(detay.get("kirmizi_ev", 0) or 0)
     kirmizi_dep = int(detay.get("kirmizi_dep", 0) or 0)
 
     tempo_katsayi = 0.68 if (toplam_atilan == 0 and oynanan_dk >= 35) else (1.38 if toplam_atilan >= 2 else (1.15 if toplam_atilan == 1 else 1.0))
-    sut_etkisi = (canli_sut_ev + canli_sut_dep) * 0.08 + (canli_korner_ev + canli_korner_dep) * 0.03
-    kalan_toplam_xg = ((ev_xg + dep_xg) * kalan_oran * tempo_katsayi) + (sut_etkisi * kalan_oran)
+    kalan_toplam_xg = (ev_xg + dep_xg) * kalan_oran * tempo_katsayi
     gercek_gol_beklentisi = min(96.0, max(12.0, (1 - np.exp(-kalan_toplam_xg)) * 100))
 
     ev_baski = (ev_xg * (1.28 if ev_s < dep_s else 1.0)) + (kirmizi_dep * 0.75)
@@ -1096,7 +1108,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         int(mac.get("iy_skor_ev", -1)), int(mac.get("iy_skor_dep", -1)),
         ev_xg, dep_xg, ev_baski, dep_baski,
         kirmizi_ev, kirmizi_dep, ev_sakat_sayisi, dep_sakat_sayisi,
-        detay["hakem_ad"]
+        detay["hakem_ad"], kalan_toplam_xg
     )
 
     return {
