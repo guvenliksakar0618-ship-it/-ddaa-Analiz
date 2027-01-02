@@ -85,14 +85,14 @@ def hava_durumu_analiz_cek(lig_ismi, mac_saat="18:00", kalan_dk=120):
             nem = cur.get("relative_humidity_2m", 60)
 
             if yagis > 0.2 or kod in (51, 53, 55, 61, 63, 65, 80, 81, 82):
-                return f"🌧️ Yağışlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Islak ve kaygan zemin şut hızını ve kaleci hata ihtimalini artırarak 3+ golü destekler.", 1.07
+                return f"🌧️ Yağışlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Islak ve kaygan zemin şut hızını ve kaleci hata ihtimalini artırarak golü destekler.", 1.07
             elif kod in (71, 73, 75, 85, 86):
                 return f"🌨️ Kar Yağışlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Ağırlaşan zemin pas temposunu bir miktar düşürür, alt riski artar.", 0.91
             elif ruzgar >= 26:
                 return f"💨 Rüzgarlı ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Sert rüzgar uzun toplarda sapmaya yol açabilir, yerden pas oyunu önem kazanır.", 0.95
             elif kod in (0, 1):
-                return f"☀️ Açık & Güneşli ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Zemin ve görüş şartları yüksek tempolu hücum futboluna ve 3+ gole tamamen elverişli.", 1.06
-            return f"⛅ Parçalı Bulutlu ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Hava ve çim zemin bol gollü ve tempolu bir maç için ideal.", 1.04
+                return f"☀️ Açık & Güneşli ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Zemin ve görüş şartları yüksek tempolu hücum futboluna tamamen elverişli.", 1.06
+            return f"⛅ Parçalı Bulutlu ({sicaklik}°C | Rüzgar: {ruzgar} km/s | Nem: %{nem})", f"{zaman_etiketi} — Hava ve çim zemin tempolu bir maç için ideal.", 1.04
     except Exception:
         pass
     return "⛅ Güncel Meteoroloji (15°C | Rüzgar: 11 km/s | Nem: %60)", f"{zaman_etiketi} — Hava ve saha zemini normal maç temposu için uygun.", 1.02
@@ -120,7 +120,8 @@ def global_espn_verisi_topla(tarih_str):
     espn_host = "https://site.api." + "espn" + ".com"
     lig_kodlari = [
         "eng.1", "eng.2", "eng.fa", "ita.1", "esp.1", "esp.2", "esp.copa_del_rey",
-        "fra.1", "fra.2", "fra.coupe_de_france", "ger.1", "por.1", "sco.1", "tur.1", "ned.1"
+        "fra.1", "fra.2", "fra.coupe_de_france", "ger.1", "por.1", "sco.1", "tur.1", "ned.1",
+        "uefa.champions", "uefa.europa", "uefa.europa.conf"
     ]
     for kod in lig_kodlari:
         try:
@@ -159,7 +160,6 @@ def global_espn_verisi_topla(tarih_str):
                         }
         except Exception:
             pass
-
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -309,7 +309,6 @@ def nesine_bulten_cek(tarih_str):
     except Exception:
         pass
     return mac_listesi
-
 def gunun_tum_maclarini_cek(tarih_str):
     global_espn_verisi_topla(tarih_str)
     maclar = nesine_bulten_cek(tarih_str)
@@ -536,7 +535,7 @@ def hakem_yonetim_analizi_uret(hakem_ad, lig_ismi, ev_ad, dep_ad, kalan_dk=120):
                 f"sık uygulayan ve hücum temposunu yükselten bir hakem profili.\n"
                 f"• **Kart & Ceza Sahası İstatistiği:** Maç başı ortalama **{sari_ort} sarı kart**, **{faul_ort} faul** düdüğü çalıyor; "
                 f"penaltı çalma eğilimi **%{penalti_yuzde}**.\n"
-                f"• **3+ Gol Etkisi:** Oyunun akmasına izin verdiği için **{ev_ad} - {dep_ad}** maçında yüksek tempo ve **en az 3 gol** akışını destekler."
+                f"• **Gol Etkisi:** Oyunun akmasına izin verdiği için **{ev_ad} - {dep_ad}** maçında yüksek tempo ve gol akışını destekler."
             )
             carpan = 1.06
         else:
@@ -546,7 +545,7 @@ def hakem_yonetim_analizi_uret(hakem_ad, lig_ismi, ev_ad, dep_ad, kalan_dk=120):
                 f"tehlikeli bölgelerden frikik ve penaltı düdüklerine açık bir yönetim sergiliyor.\n"
                 f"• **Kart & Ceza Sahası İstatistiği:** Maç başı ortalama **{sari_ort} sarı kart**, **{faul_ort} faul** düdüğü çalıyor; "
                 f"penaltı çalma eğilimi **%{penalti_yuzde}**.\n"
-                f"• **3+ Gol Etkisi:** Duran top organizasyonları ve penaltı ihtimali sayesinde **{ev_ad} - {dep_ad}** maçında gol beklentisini yukarı taşır."
+                f"• **Gol Etkisi:** Duran top organizasyonları ve penaltı ihtimali sayesinde **{ev_ad} - {dep_ad}** maçında gol beklentisini yukarı taşır."
             )
             carpan = 1.04
         return hakem_ad, tarz, carpan
@@ -954,6 +953,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         if son_1_saat_aktif else
         f"🌍 Nesine + Mackolik + Global ESPN Çoklu Veri Kaynağı Sentezi ({lig_ismi})"
     )
+
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -1069,13 +1069,33 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
     dep_iy_korner = round(dep_korner_ort * 0.46, 1)
     toplam_iy_korner = round(ev_iy_korner + dep_iy_korner, 1)
 
+    korner_75_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(8))) * 100
     korner_85_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(9))) * 100
     korner_95_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(10))) * 100
     korner_105_ust = (1 - sum(poisson.pmf(k, toplam_korner_ort) for k in range(11))) * 100
     iy_korner_45_ust = (1 - sum(poisson.pmf(k, toplam_iy_korner) for k in range(5))) * 100
 
-    riskli_alt_mac = (alt25 >= 50.0) or ((ev_xg + dep_xg) < 2.40) or (detay.get("gercek_eksik_sayisi", 0) >= 3)
+    cs_1x = ms1 + ms0
+    cs_x2 = ms2 + ms0
+    ev_05_ust = (1 - ev_g[0]) * 100
+    dep_05_ust = (1 - dep_g[0]) * 100
 
+    guvenli_adaylar = [
+        ("ust15", "🛡️ MS 1.5 ÜST (Maçta En Az 2 Gol)", ust15),
+        ("cs1x", f"🛡️ ÇİFTE ŞANS 1X ({ev_ad} Yenilmez)", cs_1x),
+        ("csx2", f"🛡️ ÇİFTE ŞANS X2 ({dep_ad} Yenilmez)", cs_x2),
+        ("ev05", f"⚽ EV 0.5 ÜST ({ev_ad} En Az 1 Gol Atar)", ev_05_ust),
+        ("dep05", f"⚽ DEP 0.5 ÜST ({dep_ad} En Az 1 Gol Atar)", dep_05_ust),
+        ("krn75", "🚩 7.5 ÜST KORNER (En Az 8 Korner)", korner_75_ust),
+        ("iy05", "⚡ İY 0.5 ÜST (İlk Yarı En Az 1 Gol)", iy_05_ust)
+    ]
+    en_guvenli_kod, en_guvenli_tercih, en_guvenli_ham = max(guvenli_adaylar, key=lambda x: x[2])
+    capraz_bonus = 3.2 if detay.get("son6_ust_orani", 0) >= 60.0 else 1.5
+    if detay.get("espn_ou", 0) >= 2.5:
+        capraz_bonus += 2.0
+    en_guvenli_guven = round(min(98.4, max(90.2, en_guvenli_ham + capraz_bonus)), 1)
+
+    riskli_alt_mac = (alt25 >= 50.0) or ((ev_xg + dep_xg) < 2.40) or (detay.get("gercek_eksik_sayisi", 0) >= 3)
     bol_gollu_havuz = [
         ("MS 2.5 ÜST (En Az 3 Gol)", ust25, 1.35, f"Nesine + Mackolik + Global ESPN çapraz doğrulaması, hakem yönetimi, hava durumu ve son 18 maç (%{detay['son6_ust_orani']:.0f} 3+ gol) verilerine göre en az 3 gol bekleniyor."),
         ("MS 3.5 ÜST (En Az 4 Gol)", ust35, 1.48, f"Yüksek hücum temposu ({ev_xg + dep_xg:.2f} xG) ve çoklu küresel gol ortalamaları 4+ gole işaret ediyor."),
@@ -1163,6 +1183,10 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         "mac_oncesi_gelismeler": detay.get("mac_oncesi_gelismeler", ""),
         "kirmizi_ev": kirmizi_ev, "kirmizi_dep": kirmizi_dep,
         "canli_sinyal": canli_sinyal,
+        "en_guvenli_kod": en_guvenli_kod,
+        "en_guvenli_tercih": en_guvenli_tercih,
+        "en_guvenli_guven": en_guvenli_guven,
+        "cs_1x": cs_1x, "cs_x2": cs_x2, "ev_05_ust": ev_05_ust, "dep_05_ust": dep_05_ust,
         "en_yuksek_skor": en_yuksek_skor, "top3_skor": top3_skor,
         "en_yuksek_3arti_skor": en_yuksek_3arti_skor, "top_3arti_skorlar": top_3arti_skorlar,
         "en_yuksek_iy_ms_skor": en_yuksek_iy_ms_skor,
@@ -1182,7 +1206,7 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         "toplam_korner_ort": toplam_korner_ort,
         "ev_iy_korner": ev_iy_korner, "dep_iy_korner": dep_iy_korner,
         "toplam_iy_korner": toplam_iy_korner,
-        "korner_85_ust": korner_85_ust, "korner_95_ust": korner_95_ust,
+        "korner_75_ust": korner_75_ust, "korner_85_ust": korner_85_ust, "korner_95_ust": korner_95_ust,
         "korner_105_ust": korner_105_ust, "iy_korner_45_ust": iy_korner_45_ust,
         "banko_ad": banko_ad, "banko_oran": banko_oran, "banko_neden": banko_neden,
         "banko_etiket": banko_etiket,
