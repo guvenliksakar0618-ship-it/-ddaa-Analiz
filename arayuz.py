@@ -377,6 +377,18 @@ with sekme1:
         super_banko_adaylar.sort(key=lambda x: x["guven"], reverse=True)
         surpriz_donus_adaylar.sort(key=lambda x: x["oran"], reverse=True)
         if len(buyuk_lig_havuz) >= 4:
+            if "tek_kupon_sayac" not in st.session_state:
+                st.session_state["tek_kupon_sayac"] = 0
+
+            col_tk_baslik, col_tk_yenile = st.columns([4, 1])
+            with col_tk_baslik:
+                st.markdown("#### 🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (KARIŞIK • BÜYÜK LİGLER)")
+            with col_tk_yenile:
+                if st.button("🔄 YENİLE", key="tek_kupon_yenile_btn", use_container_width=True, help="Farklı Büyük Lig takımlarından yeni karışık banko kupon oluşturur"):
+                    st.session_state["tek_kupon_sayac"] += 1
+                    st.rerun()
+
+            sayac_no = st.session_state["tek_kupon_sayac"]
             secilen_tek_4 = []
             kullanilan_maclar = set()
             kategoriler_karisik = [
@@ -385,10 +397,16 @@ with sekme1:
                 ("iy15", "⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)"),
                 ("korner", "🚩 9.5 ÜST KORNER (10+ Korner)")
             ]
-            for alan_k, etiket_k in kategoriler_karisik:
-                uygunlar = [x for x in buyuk_lig_havuz if x["mac"] not in kullanilan_maclar]
+            for kat_idx, (alan_k, etiket_k) in enumerate(kategoriler_karisik):
+                uygunlar = sorted(
+                    [x for x in buyuk_lig_havuz if x["mac"] not in kullanilan_maclar],
+                    key=lambda x: x[alan_k],
+                    reverse=True
+                )
                 if uygunlar:
-                    en_iyi_m = max(uygunlar, key=lambda x: x[alan_k])
+                    aday_havuz = uygunlar[:min(len(uygunlar), 10)]
+                    secilen_idx = (sayac_no + kat_idx) % len(aday_havuz)
+                    en_iyi_m = aday_havuz[secilen_idx]
                     kullanilan_maclar.add(en_iyi_m["mac"])
                     secilen_tek_4.append({
                         "saat": en_iyi_m["saat"],
@@ -413,7 +431,7 @@ with sekme1:
                 st.markdown(
                     f'<div style="background:linear-gradient(135deg, #0f172a, #065f46); border-radius:18px; padding:20px 24px; margin-bottom:18px; border:3px solid #fbbf24; box-shadow:0 8px 24px rgba(6,95,70,0.35);">'
                     f'<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">'
-                    f'<div style="font-size:19px; font-weight:900; color:#fde047;">🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (KARIŞIK • BÜYÜK LİGLER)</div>'
+                    f'<div style="font-size:17px; font-weight:900; color:#fde047;">🎫 KARIŞIK BANKO KUPON #{sayac_no + 1} (BÜYÜK LİGLER)</div>'
                     f'<div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Kupon Ortalama Güven: %{ort_tek_guven:.1f}</div>'
                     f'</div>{satirlar_tek_html}</div>',
                     unsafe_allow_html=True
@@ -729,6 +747,7 @@ with sekme2:
                     return "geldi", f"✅ ({ev_s}-{dep_s})"
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
+
     ozel_adaylar = []
     diger_adaylar = []
     elenen_alt_sayisi = 0
