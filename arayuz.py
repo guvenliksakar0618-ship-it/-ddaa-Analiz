@@ -553,37 +553,55 @@ with sekme1:
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
-
 with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (6 Kategori • 40'ar Kupon • Toplam 240 Hazır Kupon)")
-    st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **11 Özel Lig** (İtalya Serie A, İngiltere Premier Lig, İngiltere 1. Lig / Championship / League One, İspanya La Liga, İspanya 2. Lig, İskoçya Premiership, Fransa Ligue 1, Fransa Ligue 2, Portekiz Premier Lig, Türkiye Süper Lig, Türkiye Süper Kupa) öncelikli taranır; **alt bitecek kısır maçlar ve düşük olasılıklı KG VAR maçları kupondan elenir**.")
+    st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **Büyük Ligler & Dev Kulüpler** (İtalya Serie A, İngiltere Premier/Championship/League One/FA Cup, İspanya La Liga/La Liga 2/Kral Kupası, İskoçya Premiership, Fransa Ligue 1/Ligue 2/Kupası, Portekiz Premier Lig, Türkiye Süper Lig) öncelikli taranır; **alt bitecek kısır maçlar ve bölgesel amatör ligler elenir**.")
 
     def secili_ozel_lig_mi(mac_obj):
         m_ad = mac_obj.get("name", "")
         slug = (mac_obj.get("league") or {}).get("slug", "").lower()
         l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
-        tam_metin = f"{m_ad} {l_ad} {slug}"
+        tam_metin = f"{m_ad} {l_ad} {slug}".lower()
+
         if kadin_maci_mi(tam_metin):
             return False
-        if any(k in l_ad for k in ["u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur", "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d", "primavera", "national"]):
+
+        yasakli_alt = [
+            "u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur",
+            "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d",
+            "primavera", "national", "non league", "isthmian", "southern league",
+            "northern premier", "cymru", "highland", "lowland", "regional", "oberliga"
+        ]
+        if any(k in tam_metin for k in yasakli_alt):
             return False
-        if slug in ("ita.1", "eng.1", "eng.2", "eng.3", "esp.1", "esp.2", "sco.1", "fra.1", "fra.2", "por.1", "tur.1", "tur.super_cup"):
+
+        dev_kulupler = [
+            "brighton", "man. utd", "manchester", "arsenal", "liverpool", "chelsea",
+            "tottenham", "aston villa", "bournemouth", "fulham", "brentford", "crystal palace",
+            "nottingham", "sunderland", "hull city", "plymouth", "luton", "ipswich", "coventry",
+            "cambridge", "mansfield", "stockport", "burton", "northampton", "bristol",
+            "fiorentina", "lazio", "cagliari", "genoa", "torino", "venezia", "roma", "frosinone",
+            "monza", "milan", "inter", "juventus", "napoli", "atalanta", "bologna",
+            "barcelona", "espanyol", "atl. madrid", "atletico", "vallecano", "real madrid",
+            "girona", "levante", "valencia", "valladolid", "sociedad", "osasuna", "granada", "almeria",
+            "marsilya", "marseille", "brest", "monaco", "nice", "troyes", "rennes", "toulouse",
+            "angers", "lorient", "auxerre", "montpellier", "guingamp", "clermont", "pau",
+            "dunkerque", "rodez", "grenoble", "sochaux", "dijon", "nantes", "psg", "lyon", "lille",
+            "sporting", "benfica", "porto", "braga", "santa clara",
+            "hearts", "kilmarnock", "celtic", "rangers", "aberdeen", "hibernian", "dundee",
+            "galatasaray", "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "trabzonspor"
+        ]
+        if any(k in tam_metin for k in dev_kulupler):
             return True
-        if ("italya" in l_ad or "italy" in l_ad) and ("serie a" in l_ad or "seri a" in l_ad):
-            return True
-        if ("ingiltere" in l_ad or "england" in l_ad) and ("premier" in l_ad or "championship" in l_ad or "league one" in l_ad or "1. lig" in l_ad or "1.lig" in l_ad):
-            return True
-        if ("ispanya" in l_ad or "spain" in l_ad) and ("la liga" in l_ad or "laliga" in l_ad or "segunda" in l_ad or "2. lig" in l_ad or "2.lig" in l_ad):
-            return True
-        if ("iskoçya" in l_ad or "scotland" in l_ad) and ("premiership" in l_ad or "premier" in l_ad):
-            return True
-        if ("fransa" in l_ad or "france" in l_ad) and ("ligue 1" in l_ad or "ligue 2" in l_ad or "1. lig" in l_ad or "2. lig" in l_ad or "ligue" in l_ad):
-            return True
-        if ("portekiz" in l_ad or "portugal" in l_ad) and ("primeira" in l_ad or "premier" in l_ad or "liga portugal" in l_ad):
-            return True
-        if ("türkiye" in l_ad or "turkey" in l_ad) and ("süper lig" in l_ad or "super lig" in l_ad or "süper kupa" in l_ad or "super cup" in l_ad):
-            return True
-        return False
+
+        ozel_anahtarlar = [
+            "ita.1", "eng.1", "eng.2", "eng.3", "esp.1", "esp.2", "sco.1", "fra.1", "fra.2", "por.1", "tur.1",
+            "serie a", "seri a", "premier lig", "premier league", "championship", "league one", "1. lig", "1.lig",
+            "fa cup", "efl", "la liga", "laliga", "segunda", "2. lig", "2.lig", "kral kupası", "copa del rey",
+            "premiership", "ligue 1", "ligue 2", "fransa kupası", "coupe de france",
+            "primeira", "liga portugal", "süper lig", "super lig", "süper kupa", "super cup"
+        ]
+        return any(k in tam_metin for k in ozel_anahtarlar)
 
     def mac_durum_ve_skor_bul(mac_obj):
         m_ad_low = mac_obj.get("name", "").strip().lower()
@@ -668,8 +686,12 @@ with sekme2:
         gorulen_mac_adlari.add(m_ad_anahtar)
         _, s_tr, _ = tr_tarih_saat_bul(m)
         an = onbellekli_hizli_analiz(m)
+        ozel_mi = secili_ozel_lig_mi(m)
 
-        if an.get("riskli_alt_mac", False) or an["ust25"] < 52.0:
+        if not ozel_mi and (an.get("riskli_alt_mac", False) or an["ust25"] < 52.0):
+            elenen_alt_sayisi += 1
+            continue
+        if ozel_mi and an["ust25"] < 46.0:
             elenen_alt_sayisi += 1
             continue
 
@@ -682,9 +704,9 @@ with sekme2:
             "korner_yuzde": round(an["korner_95_ust"], 1),
             "kg_yuzde": round(an["kg"], 1),
             "korner_ort": an["toplam_korner_ort"],
-            "ozel_lig": secili_ozel_lig_mi(m)
+            "ozel_lig": ozel_mi
         }
-        if kayit["ozel_lig"]:
+        if ozel_mi:
             ozel_adaylar.append(kayit)
         else:
             diger_adaylar.append(kayit)
@@ -693,13 +715,13 @@ with sekme2:
     diger_adaylar.sort(key=lambda x: x["ust25_yuzde"], reverse=True)
 
     aday_maclar_listesi = list(ozel_adaylar)
-    if len(aday_maclar_listesi) < 28:
-        aday_maclar_listesi.extend(diger_adaylar[:max(0, 32 - len(aday_maclar_listesi))])
+    if len(aday_maclar_listesi) < 8:
+        aday_maclar_listesi.extend(diger_adaylar[:max(0, 16 - len(aday_maclar_listesi))])
 
     if len(aday_maclar_listesi) < 4:
         st.warning(f"{secilen_tarih_yazili} tarihinde alt riski olmayan yeterli yüksek olasılıklı maç bulunamadı.")
     else:
-        st.success(f"✅ Akıllı Risk Filtresi Aktif: **{elenen_alt_sayisi} adet alt bitecek / riskli maç kupondan çıkarıldı!** Havuza **{len(ozel_adaylar)} Özel Lig** + **{len(aday_maclar_listesi) - len(ozel_adaylar)} Yüksek Olasılıklı Üst Lig Maçı** (Toplam **{len(aday_maclar_listesi)} sağlam maç**) alındı.")
+        st.success(f"✅ Büyük Lig & Dev Kulüp Öncelik Filtresi Aktif: **{elenen_alt_sayisi} adet alt bitecek / riskli maç kupondan çıkarıldı!** Havuza **{len(ozel_adaylar)} Büyük Lig / Dev Kulüp Maçı** + **{len(aday_maclar_listesi) - len(ozel_adaylar)} Destek Maçı** (Toplam **{len(aday_maclar_listesi)} maç**) alındı.")
 
         def kategori_40_kupon_uret(havuz, alan_adi):
             ozel_sirali = sorted([x for x in havuz if x["ozel_lig"]], key=lambda x: x[alan_adi], reverse=True)
@@ -734,7 +756,7 @@ with sekme2:
                             return secilen_kuponlar[:40]
             return secilen_kuponlar[:40]
 
-        kg_uygun_havuz = [x for x in aday_maclar_listesi if x["kg_yuzde"] >= 56.0]
+        kg_uygun_havuz = [x for x in aday_maclar_listesi if x["kg_yuzde"] >= 54.0]
         if len(kg_uygun_havuz) < 8:
             kg_uygun_havuz = sorted(aday_maclar_listesi, key=lambda x: x["kg_yuzde"], reverse=True)[:16]
 
