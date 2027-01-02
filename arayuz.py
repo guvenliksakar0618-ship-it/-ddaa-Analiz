@@ -25,12 +25,16 @@ def kadin_maci_mi(metin):
     return any(k in m for k in yasakli)
 
 def buyuk_lig_ve_takim_mi(mac_obj):
-    m_ad = mac_obj.get("name", "")
+    m_ad = mac_obj.get("name", "").strip()
+    m_low = m_ad.lower()
     slug = (mac_obj.get("league") or {}).get("slug", "").lower()
     l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
-    tam_metin = f"{m_ad} {l_ad} {slug}".lower()
+    tam_metin = f"{m_low} {l_ad} {slug}".lower()
 
     if kadin_maci_mi(tam_metin):
+        return False
+
+    if " b vs" in m_low or m_low.endswith(" b") or " ii " in m_low or m_low.endswith(" ii"):
         return False
 
     yasakli_alt = [
@@ -38,7 +42,8 @@ def buyuk_lig_ve_takim_mi(mac_obj):
         "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d",
         "primavera", "national", "non league", "isthmian", "southern league",
         "northern premier", "cymru", "highland", "lowland", "regional", "oberliga",
-        "2. division", "3. division", "4. division", "league two"
+        "2. division", "3. division", "4. division", "league two", "kelty", "forfar",
+        "primera federacion", "segunda federacion", "tercera"
     ]
     if any(k in tam_metin for k in yasakli_alt):
         return False
@@ -305,7 +310,7 @@ with sekme1:
         iy15_adaylar = []
         super_banko_adaylar = []
         surpriz_donus_adaylar = []
-        tek_kupon_adaylar = []
+        buyuk_lig_havuz = []
 
         for m in baslamamis_maclar:
             an_tekil = onbellekli_hizli_analiz(m)
@@ -324,18 +329,13 @@ with sekme1:
             iy15_adaylar.append((iy15_p, ust25_p, saat_tr, m, l_ad))
 
             if buyuk_lig_mi and not an_tekil.get("riskli_alt_mac", False):
-                secenek_havuzu = [
-                    ("⚽ MS 2.5 ÜST (En Az 3 Gol)", ust25_p),
-                    ("⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)", iy15_p),
-                    ("🤝 KG VAR (Karşılıklı Gol)", kg_p),
-                    ("🚩 9.5 ÜST KORNER (10+ Korner)", krn_p)
-                ]
-                en_guclu_secim, en_yuksek_p = max(secenek_havuzu, key=lambda x: x[1])
-                if en_yuksek_p >= 56.0:
-                    tek_kupon_adaylar.append({
-                        "saat": saat_tr, "mac": m["name"], "lig": l_ad,
-                        "tercih": en_guclu_secim, "olasilik": round(en_yuksek_p, 1)
-                    })
+                buyuk_lig_havuz.append({
+                    "saat": saat_tr, "mac": m["name"], "lig": l_ad,
+                    "ust25": round(ust25_p, 1),
+                    "kg": round(kg_p, 1),
+                    "iy15": round(iy15_p, 1),
+                    "korner": round(krn_p, 1)
+                })
 
             if not an_tekil.get("riskli_alt_mac", False) and ust25_p >= 56.0:
                 if ust35_p >= 46.0:
@@ -376,30 +376,48 @@ with sekme1:
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
         super_banko_adaylar.sort(key=lambda x: x["guven"], reverse=True)
         surpriz_donus_adaylar.sort(key=lambda x: x["oran"], reverse=True)
-        tek_kupon_adaylar.sort(key=lambda x: x["olasilik"], reverse=True)
+        if len(buyuk_lig_havuz) >= 4:
+            secilen_tek_4 = []
+            kullanilan_maclar = set()
+            kategoriler_karisik = [
+                ("ust25", "⚽ MS 2.5 ÜST (En Az 3 Gol)"),
+                ("kg", "🤝 KG VAR (Karşılıklı Gol)"),
+                ("iy15", "⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)"),
+                ("korner", "🚩 9.5 ÜST KORNER (10+ Korner)")
+            ]
+            for alan_k, etiket_k in kategoriler_karisik:
+                uygunlar = [x for x in buyuk_lig_havuz if x["mac"] not in kullanilan_maclar]
+                if uygunlar:
+                    en_iyi_m = max(uygunlar, key=lambda x: x[alan_k])
+                    kullanilan_maclar.add(en_iyi_m["mac"])
+                    secilen_tek_4.append({
+                        "saat": en_iyi_m["saat"],
+                        "mac": en_iyi_m["mac"],
+                        "lig": en_iyi_m["lig"],
+                        "tercih": etiket_k,
+                        "olasilik": en_iyi_m[alan_k]
+                    })
 
-        if len(tek_kupon_adaylar) >= 4:
-            secilen_tek_4 = tek_kupon_adaylar[:4]
-            ort_tek_guven = sum(x["olasilik"] for x in secilen_tek_4) / 4.0
-            satirlar_tek_html = ""
-            for idx_t, tk in enumerate(secilen_tek_4, 1):
-                satirlar_tek_html += (
-                    f'<div style="background:rgba(255,255,255,0.12); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
-                    f'<div><span style="color:#fde047; font-weight:900; font-size:12px;">{idx_t}. BANKO MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {tk["saat"]} (TSİ)</span> '
-                    f'<span style="color:#e2e8f0; font-size:11px; margin-left:6px;">({tk["lig"]})</span><br>'
-                    f'<span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {tk["mac"]}</span></div>'
-                    f'<div style="text-align:right;"><span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{tk["tercih"]}</span> '
-                    f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 10px; border-radius:8px; margin-left:6px;">%{tk["olasilik"]:.1f}</span></div></div>'
+            if len(secilen_tek_4) == 4:
+                ort_tek_guven = sum(x["olasilik"] for x in secilen_tek_4) / 4.0
+                satirlar_tek_html = ""
+                for idx_t, tk in enumerate(secilen_tek_4, 1):
+                    satirlar_tek_html += (
+                        f'<div style="background:rgba(255,255,255,0.12); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
+                        f'<div><span style="color:#fde047; font-weight:900; font-size:12px;">{idx_t}. BANKO MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {tk["saat"]} (TSİ)</span> '
+                        f'<span style="color:#e2e8f0; font-size:11px; margin-left:6px;">({tk["lig"]})</span><br>'
+                        f'<span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {tk["mac"]}</span></div>'
+                        f'<div style="text-align:right;"><span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{tk["tercih"]}</span> '
+                        f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 10px; border-radius:8px; margin-left:6px;">%{tk["olasilik"]:.1f}</span></div></div>'
+                    )
+                st.markdown(
+                    f'<div style="background:linear-gradient(135deg, #0f172a, #065f46); border-radius:18px; padding:20px 24px; margin-bottom:18px; border:3px solid #fbbf24; box-shadow:0 8px 24px rgba(6,95,70,0.35);">'
+                    f'<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">'
+                    f'<div style="font-size:19px; font-weight:900; color:#fde047;">🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (KARIŞIK • BÜYÜK LİGLER)</div>'
+                    f'<div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Kupon Ortalama Güven: %{ort_tek_guven:.1f}</div>'
+                    f'</div>{satirlar_tek_html}</div>',
+                    unsafe_allow_html=True
                 )
-            st.markdown(f"""
-            <div style="background:linear-gradient(135deg, #0f172a, #065f46); border-radius:18px; padding:20px 24px; margin-bottom:18px; border:3px solid #fbbf24; box-shadow:0 8px 24px rgba(6,95,70,0.35);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                    <div style="font-size:19px; font-weight:900; color:#fde047;">🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (BÜYÜK LİGLER)</div>
-                    <div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Kupon Ortalama Güven: %{ort_tek_guven:.1f}</div>
-                </div>
-                {satirlar_tek_html}
-            </div>
-            """, unsafe_allow_html=True)
 
         with st.expander(f"🕵️ ŞİKELİ MAÇ & SÜRPRİZ DÖNÜŞ RADARI — 1'DEN 2 / 2'DEN 1 ({len(surpriz_donus_adaylar)} Maç — Sadece Büyük Lig & Büyük Takımlar)", expanded=True):
             st.caption("Alt lig ve bölgesel amatör maçlar tamamen elenmiştir; yalnızca Büyük Ligler ve Dev Kulüplerdeki 1'den 2 ve 2'den 1 dönüş adayları listelenir.")
@@ -407,42 +425,29 @@ with sekme1:
                 st.info("Bu tarihte Büyük Liglerde 1'den 2 veya 2'den 1 dönüş sinyali veren açık oranlı maç bulunmuyor.")
             else:
                 for sd in surpriz_donus_adaylar[:12]:
-                    st.markdown(f"""
-                    <div class="surpriz-donus-kutu">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-                            <div>
-                                <span style="color:#7dd3fc; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sd['saat']} (TSİ) • {sd['lig']}</span><br>
-                                <span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {sd['mac']}</span><br>
-                                <span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:13px; font-weight:900; padding:3px 10px; border-radius:6px; display:inline-block; margin-top:4px;">{sd['tek_oran_metin']}</span>
-                            </div>
-                            <div style="text-align:right;">
-                                <span style="background:#38bdf8; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{sd['tip']}</span>
-                                <span style="background:#fde047; color:#0f172a; font-weight:900; font-size:13px; padding:4px 10px; border-radius:8px; margin-left:6px;">Dönüş İhtimali: %{sd['oran']:.2f}</span>
-                            </div>
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
+                    st.markdown(
+                        f'<div class="surpriz-donus-kutu"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
+                        f'<div><span style="color:#7dd3fc; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sd["saat"]} (TSİ) • {sd["lig"]}</span><br>'
+                        f'<span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {sd["mac"]}</span><br>'
+                        f'<span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:13px; font-weight:900; padding:3px 10px; border-radius:6px; display:inline-block; margin-top:4px;">{sd["tek_oran_metin"]}</span></div>'
+                        f'<div style="text-align:right;"><span style="background:#38bdf8; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{sd["tip"]}</span>'
+                        f'<span style="background:#fde047; color:#0f172a; font-weight:900; font-size:13px; padding:4px 10px; border-radius:8px; margin-left:6px;">Dönüş İhtimali: %{sd["oran"]:.2f}</span></div></div></div>',
+                        unsafe_allow_html=True
+                    )
 
         if super_banko_adaylar:
             with st.expander(f"👑 GÜNÜN +3 GOLLÜ (MS 2.5 ÜST / 3.5 ÜST) SÜPER BANKO MAÇLARI ({len(super_banko_adaylar)} Maç — Mackolik & Nesine)", expanded=True):
                 st.caption("Alt bitecek kısır maçlar ve ağır kadro eksikliği olan karşılaşmalar elenmiştir; oranlar tüm sekmelerle %100 aynıdır.")
                 for sb in super_banko_adaylar[:10]:
-                    st.markdown(f"""
-                    <div class="super-banko-kutu">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-                            <div>
-                                <span style="color:#fde047; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sb['saat']} (TSİ) • {sb['lig']}</span><br>
-                                <span style="font-size:17px; font-weight:900; color:#ffffff;">⚽ {sb['mac']}</span>
-                                <span style="color:#fecaca; font-size:12px; margin-left:8px;">(MS1 {sb['o1']:.2f} | MS0 {sb['o0']:.2f} | MS2 {sb['o2']:.2f})</span>
-                            </div>
-                            <div style="text-align:right;">
-                                <span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">🎯 {sb['tercih']}</span>
-                                <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 12px; border-radius:8px; margin-left:6px;">🔥 Gerçek Olasılık: %{sb['guven']:.1f}</span>
-                            </div>
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
+                    st.markdown(
+                        f'<div class="super-banko-kutu"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
+                        f'<div><span style="color:#fde047; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sb["saat"]} (TSİ) • {sb["lig"]}</span><br>'
+                        f'<span style="font-size:17px; font-weight:900; color:#ffffff;">⚽ {sb["mac"]}</span>'
+                        f'<span style="color:#fecaca; font-size:12px; margin-left:8px;">(MS1 {sb["o1"]:.2f} | MS0 {sb["o0"]:.2f} | MS2 {sb["o2"]:.2f})</span></div>'
+                        f'<div style="text-align:right;"><span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">🎯 {sb["tercih"]}</span>'
+                        f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 12px; border-radius:8px; margin-left:6px;">🔥 Gerçek Olasılık: %{sb["guven"]:.1f}</span></div></div></div>',
+                        unsafe_allow_html=True
+                    )
         on_plana_cikanlar = sorted(bol_gollu_adaylar, key=lambda x: x[1], reverse=True)[:3]
         if on_plana_cikanlar:
             st.markdown("#### 🔥 Öne Çıkan +3 Gol (MS 2.5 ÜST & Üzeri) Potansiyelli Maçlar")
@@ -969,7 +974,7 @@ with sekme4:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Google takibi kapalı olarak yalnızca **Nesine & Mackolik** verileriyle seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **Büyük Lig 1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **Günün Tek Banko Kuponunu** birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Google takibi kapalı olarak yalnızca **Nesine & Mackolik** verileriyle seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **Büyük Lig 1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **Günün Karışık Tek Banko Kuponunu** birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
