@@ -24,6 +24,56 @@ def kadin_maci_mi(metin):
     yasakli = ["(k)", "(w)", "women", "woman", "kadın", "bayan", "wsl", "feminino", "femenina", "femminile", "frauen", "damer", "kvinner"]
     return any(k in m for k in yasakli)
 
+def buyuk_lig_ve_takim_mi(mac_obj):
+    m_ad = mac_obj.get("name", "")
+    slug = (mac_obj.get("league") or {}).get("slug", "").lower()
+    l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
+    tam_metin = f"{m_ad} {l_ad} {slug}".lower()
+
+    if kadin_maci_mi(tam_metin):
+        return False
+
+    yasakli_alt = [
+        "u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur",
+        "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d",
+        "primavera", "national", "non league", "isthmian", "southern league",
+        "northern premier", "cymru", "highland", "lowland", "regional", "oberliga",
+        "2. division", "3. division", "4. division", "league two"
+    ]
+    if any(k in tam_metin for k in yasakli_alt):
+        return False
+
+    dev_kulupler = [
+        "brighton", "man. utd", "manchester", "arsenal", "liverpool", "chelsea",
+        "tottenham", "aston villa", "bournemouth", "fulham", "brentford", "crystal palace",
+        "nottingham", "sunderland", "hull city", "plymouth", "luton", "ipswich", "coventry",
+        "cambridge", "mansfield", "stockport", "burton", "northampton", "bristol",
+        "leeds", "leicester", "southampton", "west ham", "newcastle", "everton", "wolves",
+        "fiorentina", "lazio", "cagliari", "genoa", "torino", "venezia", "roma", "frosinone",
+        "monza", "milan", "inter", "juventus", "napoli", "atalanta", "bologna", "udinese", "parma",
+        "barcelona", "espanyol", "atl. madrid", "atletico", "vallecano", "real madrid",
+        "girona", "levante", "valencia", "valladolid", "sociedad", "osasuna", "granada", "almeria",
+        "villarreal", "sevilla", "betis", "athletic bilbao", "celta", "getafe", "mallorca",
+        "marsilya", "marseille", "brest", "monaco", "nice", "troyes", "rennes", "toulouse",
+        "angers", "lorient", "auxerre", "montpellier", "guingamp", "clermont", "pau",
+        "dunkerque", "rodez", "grenoble", "sochaux", "dijon", "nantes", "psg", "lyon", "lille", "lens",
+        "sporting", "benfica", "porto", "braga", "santa clara", "guimaraes", "famalicao",
+        "hearts", "kilmarnock", "celtic", "rangers", "aberdeen", "hibernian", "dundee",
+        "galatasaray", "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "trabzonspor", "başakşehir", "basaksehir",
+        "bayern", "dortmund", "leipzig", "leverkusen", "frankfurt", "stuttgart", "ajax", "psv", "feyenoord"
+    ]
+    if any(k in tam_metin for k in dev_kulupler):
+        return True
+
+    ozel_anahtarlar = [
+        "ita.1", "eng.1", "eng.2", "eng.3", "esp.1", "esp.2", "sco.1", "fra.1", "fra.2", "por.1", "tur.1", "ger.1", "ned.1",
+        "serie a", "seri a", "premier lig", "premier league", "championship", "league one", "1. lig", "1.lig",
+        "fa cup", "efl", "la liga", "laliga", "segunda", "2. lig", "2.lig", "kral kupası", "copa del rey",
+        "premiership", "ligue 1", "ligue 2", "fransa kupası", "coupe de france",
+        "primeira", "liga portugal", "süper lig", "super lig", "süper kupa", "super cup", "bundesliga", "eredivisie"
+    ]
+    return any(k in tam_metin for k in ozel_anahtarlar)
+
 st.set_page_config(page_title="Futbol Analiz Paneli", page_icon="⚽", layout="wide")
 
 if "giris_yapildi" not in st.session_state:
@@ -255,18 +305,37 @@ with sekme1:
         iy15_adaylar = []
         super_banko_adaylar = []
         surpriz_donus_adaylar = []
+        tek_kupon_adaylar = []
 
         for m in baslamamis_maclar:
             an_tekil = onbellekli_hizli_analiz(m)
             ust25_p = an_tekil["ust25"]
             ust35_p = an_tekil["ust35"]
             iy15_p = an_tekil["iy_15_ust"]
+            kg_p = an_tekil["kg"]
+            krn_p = an_tekil["korner_95_ust"]
             _, saat_tr, tr_dt_val = tr_tarih_saat_bul(m)
             l_ad = (m.get("league") or {}).get("name", "")
+            buyuk_lig_mi = buyuk_lig_ve_takim_mi(m)
+
             etiket_rozet = f"🔥 +3 Gol: %{ust25_p:.1f} | ⚡ İY 1.5Ü: %{iy15_p:.1f}"
             etiket = f"[🕒 {saat_tr} | {etiket_rozet}] {m['name']} ({l_ad})"
             bol_gollu_adaylar.append((tr_dt_val, ust25_p, ust35_p, saat_tr, etiket, m, iy15_p))
             iy15_adaylar.append((iy15_p, ust25_p, saat_tr, m, l_ad))
+
+            if buyuk_lig_mi and not an_tekil.get("riskli_alt_mac", False):
+                secenek_havuzu = [
+                    ("⚽ MS 2.5 ÜST (En Az 3 Gol)", ust25_p),
+                    ("⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)", iy15_p),
+                    ("🤝 KG VAR (Karşılıklı Gol)", kg_p),
+                    ("🚩 9.5 ÜST KORNER (10+ Korner)", krn_p)
+                ]
+                en_guclu_secim, en_yuksek_p = max(secenek_havuzu, key=lambda x: x[1])
+                if en_yuksek_p >= 56.0:
+                    tek_kupon_adaylar.append({
+                        "saat": saat_tr, "mac": m["name"], "lig": l_ad,
+                        "tercih": en_guclu_secim, "olasilik": round(en_yuksek_p, 1)
+                    })
 
             if not an_tekil.get("riskli_alt_mac", False) and ust25_p >= 56.0:
                 if ust35_p >= 46.0:
@@ -289,7 +358,7 @@ with sekme1:
             oran_2den1 = float(an_tekil.get("iyms_21_oran", 0) or 0)
             nesine_acik_mi = str(m.get("id", "")).startswith("ns_") and oran_1den2 > 1.01 and oran_2den1 > 1.01
 
-            if nesine_acik_mi and max(p_1den2, p_2den1) >= 1.5:
+            if buyuk_lig_mi and nesine_acik_mi and max(p_1den2, p_2den1) >= 1.5:
                 if p_2den1 >= p_1den2:
                     d_tip = "🚨 2'DEN 1 (İY 2 / MS 1 — Şikeli / Ters Köşe Dönüş)"
                     d_ihtimal = p_2den1
@@ -307,11 +376,35 @@ with sekme1:
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
         super_banko_adaylar.sort(key=lambda x: x["guven"], reverse=True)
         surpriz_donus_adaylar.sort(key=lambda x: x["oran"], reverse=True)
+        tek_kupon_adaylar.sort(key=lambda x: x["olasilik"], reverse=True)
 
-        with st.expander(f"🕵️ ŞİKELİ MAÇ & SÜRPRİZ DÖNÜŞ RADARI — 1'DEN 2 / 2'DEN 1 ({len(surpriz_donus_adaylar)} Maç — Nesine Oranları Açık Maçlar)", expanded=True):
-            st.caption("Nesine bülteninde oranları kapalı olan maçlar tamamen elenmiştir; her maç için yalnızca öne çıkan tek seçenek ve Nesine oranı gösterilir.")
+        if len(tek_kupon_adaylar) >= 4:
+            secilen_tek_4 = tek_kupon_adaylar[:4]
+            ort_tek_guven = sum(x["olasilik"] for x in secilen_tek_4) / 4.0
+            satirlar_tek_html = ""
+            for idx_t, tk in enumerate(secilen_tek_4, 1):
+                satirlar_tek_html += (
+                    f'<div style="background:rgba(255,255,255,0.12); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
+                    f'<div><span style="color:#fde047; font-weight:900; font-size:12px;">{idx_t}. BANKO MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {tk["saat"]} (TSİ)</span> '
+                    f'<span style="color:#e2e8f0; font-size:11px; margin-left:6px;">({tk["lig"]})</span><br>'
+                    f'<span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {tk["mac"]}</span></div>'
+                    f'<div style="text-align:right;"><span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{tk["tercih"]}</span> '
+                    f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 10px; border-radius:8px; margin-left:6px;">%{tk["olasilik"]:.1f}</span></div></div>'
+                )
+            st.markdown(f"""
+            <div style="background:linear-gradient(135deg, #0f172a, #065f46); border-radius:18px; padding:20px 24px; margin-bottom:18px; border:3px solid #fbbf24; box-shadow:0 8px 24px rgba(6,95,70,0.35);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                    <div style="font-size:19px; font-weight:900; color:#fde047;">🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (BÜYÜK LİGLER)</div>
+                    <div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Kupon Ortalama Güven: %{ort_tek_guven:.1f}</div>
+                </div>
+                {satirlar_tek_html}
+            </div>
+            """, unsafe_allow_html=True)
+
+        with st.expander(f"🕵️ ŞİKELİ MAÇ & SÜRPRİZ DÖNÜŞ RADARI — 1'DEN 2 / 2'DEN 1 ({len(surpriz_donus_adaylar)} Maç — Sadece Büyük Lig & Büyük Takımlar)", expanded=True):
+            st.caption("Alt lig ve bölgesel amatör maçlar tamamen elenmiştir; yalnızca Büyük Ligler ve Dev Kulüplerdeki 1'den 2 ve 2'den 1 dönüş adayları listelenir.")
             if not surpriz_donus_adaylar:
-                st.info("Bu tarihte Nesine bülteninde henüz 1'den 2 veya 2'den 1 oranı açık dönüş sinyalli maç bulunmuyor.")
+                st.info("Bu tarihte Büyük Liglerde 1'den 2 veya 2'den 1 dönüş sinyali veren açık oranlı maç bulunmuyor.")
             else:
                 for sd in surpriz_donus_adaylar[:12]:
                     st.markdown(f"""
@@ -558,50 +651,7 @@ with sekme2:
     st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **Büyük Ligler & Dev Kulüpler** (İtalya Serie A, İngiltere Premier/Championship/League One/FA Cup, İspanya La Liga/La Liga 2/Kral Kupası, İskoçya Premiership, Fransa Ligue 1/Ligue 2/Kupası, Portekiz Premier Lig, Türkiye Süper Lig) öncelikli taranır; **alt bitecek kısır maçlar ve bölgesel amatör ligler elenir**.")
 
     def secili_ozel_lig_mi(mac_obj):
-        m_ad = mac_obj.get("name", "")
-        slug = (mac_obj.get("league") or {}).get("slug", "").lower()
-        l_ad = (mac_obj.get("league") or {}).get("name", "").lower()
-        tam_metin = f"{m_ad} {l_ad} {slug}".lower()
-
-        if kadin_maci_mi(tam_metin):
-            return False
-
-        yasakli_alt = [
-            "u19", "u20", "u21", "u23", "rezerv", "amatör", "amateur",
-            "3. lig", "2. lig beyaz", "2. lig kırmızı", "serie c", "serie d",
-            "primavera", "national", "non league", "isthmian", "southern league",
-            "northern premier", "cymru", "highland", "lowland", "regional", "oberliga"
-        ]
-        if any(k in tam_metin for k in yasakli_alt):
-            return False
-
-        dev_kulupler = [
-            "brighton", "man. utd", "manchester", "arsenal", "liverpool", "chelsea",
-            "tottenham", "aston villa", "bournemouth", "fulham", "brentford", "crystal palace",
-            "nottingham", "sunderland", "hull city", "plymouth", "luton", "ipswich", "coventry",
-            "cambridge", "mansfield", "stockport", "burton", "northampton", "bristol",
-            "fiorentina", "lazio", "cagliari", "genoa", "torino", "venezia", "roma", "frosinone",
-            "monza", "milan", "inter", "juventus", "napoli", "atalanta", "bologna",
-            "barcelona", "espanyol", "atl. madrid", "atletico", "vallecano", "real madrid",
-            "girona", "levante", "valencia", "valladolid", "sociedad", "osasuna", "granada", "almeria",
-            "marsilya", "marseille", "brest", "monaco", "nice", "troyes", "rennes", "toulouse",
-            "angers", "lorient", "auxerre", "montpellier", "guingamp", "clermont", "pau",
-            "dunkerque", "rodez", "grenoble", "sochaux", "dijon", "nantes", "psg", "lyon", "lille",
-            "sporting", "benfica", "porto", "braga", "santa clara",
-            "hearts", "kilmarnock", "celtic", "rangers", "aberdeen", "hibernian", "dundee",
-            "galatasaray", "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "trabzonspor"
-        ]
-        if any(k in tam_metin for k in dev_kulupler):
-            return True
-
-        ozel_anahtarlar = [
-            "ita.1", "eng.1", "eng.2", "eng.3", "esp.1", "esp.2", "sco.1", "fra.1", "fra.2", "por.1", "tur.1",
-            "serie a", "seri a", "premier lig", "premier league", "championship", "league one", "1. lig", "1.lig",
-            "fa cup", "efl", "la liga", "laliga", "segunda", "2. lig", "2.lig", "kral kupası", "copa del rey",
-            "premiership", "ligue 1", "ligue 2", "fransa kupası", "coupe de france",
-            "primeira", "liga portugal", "süper lig", "super lig", "süper kupa", "super cup"
-        ]
-        return any(k in tam_metin for k in ozel_anahtarlar)
+        return buyuk_lig_ve_takim_mi(mac_obj)
 
     def mac_durum_ve_skor_bul(mac_obj):
         m_ad_low = mac_obj.get("name", "").strip().lower()
@@ -919,7 +969,7 @@ with sekme4:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Google takibi kapalı olarak yalnızca **Nesine & Mackolik** verileriyle seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **+3 Gollü Süper Banko** maçları birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Google takibi kapalı olarak yalnızca **Nesine & Mackolik** verileriyle seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **Büyük Lig 1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **Günün Tek Banko Kuponunu** birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
