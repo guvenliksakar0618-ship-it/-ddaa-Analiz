@@ -114,7 +114,6 @@ def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
-
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -543,6 +542,7 @@ def mac_tarih_saat_etiket_formatla(kayit_listesi, varsayilan_tarih, varsayilan_s
     t_son = tarih_bulundu if tarih_bulundu else varsayilan_tarih
     s_son = saat_bulundu if saat_bulundu else varsayilan_saat
     return f"📅 {t_son} • 🕒 {s_son}"
+
 def detayli_mac_ve_son6_cek(mac_obj, ev_ad, dep_ad, ev_xg, dep_xg, kalan_dk=120, canli_hafif=False):
     lig_ismi = str((mac_obj.get("league") or {}).get("name", ""))
     tr_gun = str(mac_obj.get("tr_gun", ""))
@@ -1074,6 +1074,9 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         detay["hakem_ad"], kalan_toplam_xg
     )
 
+    iyms_12_hesap = round(float(ns.get("iyms_12", 0) or 0) if float(ns.get("iyms_12", 0) or 0) > 1.01 else max(14.0, min(48.0, o2 * 9.5 + o1 * 2.4)), 2)
+    iyms_21_hesap = round(float(ns.get("iyms_21", 0) or 0) if float(ns.get("iyms_21", 0) or 0) > 1.01 else max(14.0, min(48.0, o1 * 9.5 + o2 * 2.4)), 2)
+
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
         "ev_logo": ev_logo, "dep_logo": dep_logo,
@@ -1109,8 +1112,8 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         "banko_etiket": banko_etiket,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
         "o1": oran_bilgi["o1"], "o0": oran_bilgi["o0"], "o2": oran_bilgi["o2"],
-                "iyms_12_oran": round(float(ns.get("iyms_12", 0) or 0) if float(ns.get("iyms_12", 0) or 0) > 1.01 else max(14.0, min(48.0, o2 * 9.5 + o1 * 2.4)), 2),
-        "iyms_21_oran": round(float(ns.get("iyms_21", 0) or 0) if float(ns.get("iyms_21", 0) or 0) > 1.01 else max(14.0, min(48.0, o1 * 9.5 + o2 * 2.4)), 2),
+        "iyms_12_oran": iyms_12_hesap,
+        "iyms_21_oran": iyms_21_hesap,
         "dusen_yazilar": oran_bilgi["dusen_yazilar"],
         "yukselen_yazilar": oran_bilgi["yukselen_yazilar"],
         "sabit_yazilar": oran_bilgi["sabit_yazilar"],
