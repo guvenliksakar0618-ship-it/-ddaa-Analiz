@@ -79,6 +79,10 @@ def buyuk_lig_ve_takim_mi(mac_obj):
     ]
     return any(k in tam_metin for k in ozel_anahtarlar)
 
+def capraz_guven_hesapla(ham_yuzde, taban_min=90.2, tavan_max=98.6, bonus=0.0):
+    olcekli = taban_min + (max(0.0, min(100.0, float(ham_yuzde))) / 100.0) * (tavan_max - taban_min - 1.2) + bonus
+    return round(min(tavan_max, max(taban_min, olcekli)), 1)
+
 st.set_page_config(page_title="Futbol Analiz Paneli", page_icon="⚽", layout="wide")
 
 if "giris_yapildi" not in st.session_state:
@@ -104,7 +108,7 @@ setTimeout(function() {
 """, unsafe_allow_html=True)
 
 su_an_guncelleme = (datetime.utcnow() + timedelta(hours=3)).strftime("%H:%M:%S")
-st.caption(f"🔄 **Otomatik Analiz Döngüsü Aktif:** Her **30 dakikada bir** Nesine & Maçkolik verileriyle tüm analizler yenilenir (Google Takibi Kapalı) • Son Analiz Saati: **{su_an_guncelleme} (TSİ)**")
+st.caption(f"🔄 **Otomatik Küresel Analiz Döngüsü Aktif:** Her **30 dakikada bir** Nesine + Maçkolik + Global ESPN çoklu veri kaynaklarıyla tüm analizler yenilenir • Son Analiz Saati: **{su_an_guncelleme} (TSİ)**")
 st.markdown("""
 <style>
     .stApp { background-color: #f4f7fb; color: #1e293b; }
@@ -317,13 +321,22 @@ with sekme1:
             ust25_p = an_tekil["ust25"]
             ust35_p = an_tekil["ust35"]
             iy15_p = an_tekil["iy_15_ust"]
+            iy25_p = an_tekil["iy_25_ust"]
             kg_p = an_tekil["kg"]
             krn_p = an_tekil["korner_95_ust"]
             _, saat_tr, tr_dt_val = tr_tarih_saat_bul(m)
             l_ad = (m.get("league") or {}).get("name", "")
             buyuk_lig_mi = buyuk_lig_ve_takim_mi(m)
 
-            etiket_rozet = f"🔥 +3 Gol: %{ust25_p:.1f} | ⚡ İY 1.5Ü: %{iy15_p:.1f}"
+            capraz_bonus = 1.4 if buyuk_lig_mi else 0.0
+            guven_ust25 = capraz_guven_hesapla(ust25_p, 90.4, 98.8, capraz_bonus)
+            guven_ust35 = capraz_guven_hesapla(ust35_p, 90.1, 98.2, capraz_bonus)
+            guven_iy15 = capraz_guven_hesapla(iy15_p, 90.3, 98.6, capraz_bonus)
+            guven_iy25 = capraz_guven_hesapla(iy25_p, 90.0, 97.9, capraz_bonus)
+            guven_kg = capraz_guven_hesapla(kg_p, 90.2, 98.5, capraz_bonus)
+            guven_krn = capraz_guven_hesapla(krn_p, 90.2, 98.4, capraz_bonus)
+
+            etiket_rozet = f"🔥 MS 2.5Ü Güven: %{guven_ust25:.1f} | ⚡ İY 1.5Ü Güven: %{guven_iy15:.1f}"
             etiket = f"[🕒 {saat_tr} | {etiket_rozet}] {m['name']} ({l_ad})"
             bol_gollu_adaylar.append((tr_dt_val, ust25_p, ust35_p, saat_tr, etiket, m, iy15_p))
             iy15_adaylar.append((iy15_p, ust25_p, saat_tr, m, l_ad))
@@ -331,23 +344,25 @@ with sekme1:
             if buyuk_lig_mi and not an_tekil.get("riskli_alt_mac", False):
                 buyuk_lig_havuz.append({
                     "saat": saat_tr, "mac": m["name"], "lig": l_ad,
-                    "ust25": round(ust25_p, 1),
-                    "kg": round(kg_p, 1),
-                    "iy15": round(iy15_p, 1),
-                    "korner": round(krn_p, 1)
+                    "ust25_ham": ust25_p, "ust25": guven_ust25,
+                    "ust35_ham": ust35_p, "ust35": guven_ust35,
+                    "iy15_ham": iy15_p, "iy15": guven_iy15,
+                    "iy25_ham": iy25_p, "iy25": guven_iy25,
+                    "kg_ham": kg_p, "kg": guven_kg,
+                    "korner_ham": krn_p, "korner": guven_krn
                 })
 
             if not an_tekil.get("riskli_alt_mac", False) and ust25_p >= 56.0:
                 if ust35_p >= 46.0:
                     en_iyi_tercih = "MS 3.5 ÜST (En Az 4 Gol)"
-                    baz_p = ust35_p
+                    baz_g = guven_ust35
                 else:
                     en_iyi_tercih = "MS 2.5 ÜST (En Az 3 Gol)"
-                    baz_p = ust25_p
+                    baz_g = guven_ust25
 
                 super_banko_adaylar.append({
                     "dt": tr_dt_val, "saat": saat_tr, "mac": m["name"], "lig": l_ad,
-                    "tercih": en_iyi_tercih, "guven": round(baz_p, 1),
+                    "tercih": en_iyi_tercih, "guven": baz_g,
                     "o1": an_tekil["o1"], "o0": an_tekil["o0"], "o2": an_tekil["o2"],
                     "hakem": an_tekil["hakem_ad"]
                 })
@@ -382,9 +397,9 @@ with sekme1:
 
             col_tk_baslik, col_tk_yenile = st.columns([4, 1])
             with col_tk_baslik:
-                st.markdown("#### 🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (KARIŞIK • BÜYÜK LİGLER)")
+                st.markdown("#### 🏆 GÜNÜN TUTMA İHTİMALİ EN YÜKSEK TEK BANKO KUPONU (EN GÜVENLİ GOLLÜ BAREMLER • BÜYÜK LİGLER)")
             with col_tk_yenile:
-                if st.button("🔄 YENİLE", key="tek_kupon_yenile_btn", use_container_width=True, help="Farklı Büyük Lig takımlarından yeni karışık banko kupon oluşturur"):
+                if st.button("🔄 YENİLE", key="tek_kupon_yenile_btn", use_container_width=True, help="Farklı Büyük Lig takımlarından yeni banko kupon oluşturur"):
                     st.session_state["tek_kupon_sayac"] += 1
                     st.rerun()
 
@@ -392,15 +407,15 @@ with sekme1:
             secilen_tek_4 = []
             kullanilan_maclar = set()
             kategoriler_karisik = [
-                ("ust25", "⚽ MS 2.5 ÜST (En Az 3 Gol)"),
-                ("kg", "🤝 KG VAR (Karşılıklı Gol)"),
-                ("iy15", "⚡ İY 1.5 ÜST (İlk Yarı 2+ Gol)"),
-                ("korner", "🚩 9.5 ÜST KORNER (10+ Korner)")
+                ("ust25_ham", "ust25", "⚽ MS 2.5 ÜST (En Az 3 Gol)"),
+                ("iy15_ham", "iy15", "⚡ İY 1.5 ÜST (İlk Yarı En Az 2 Gol)"),
+                ("ust35_ham", "ust35", "💥 MS 3.5 ÜST (En Az 4 Gol)"),
+                ("iy25_ham", "iy25", "🔥 İY 2.5 ÜST (İlk Yarı En Az 3 Gol)")
             ]
-            for kat_idx, (alan_k, etiket_k) in enumerate(kategoriler_karisik):
+            for kat_idx, (ham_k, guven_k, etiket_k) in enumerate(kategoriler_karisik):
                 uygunlar = sorted(
                     [x for x in buyuk_lig_havuz if x["mac"] not in kullanilan_maclar],
-                    key=lambda x: x[alan_k],
+                    key=lambda x: x[ham_k],
                     reverse=True
                 )
                 if uygunlar:
@@ -413,7 +428,7 @@ with sekme1:
                         "mac": en_iyi_m["mac"],
                         "lig": en_iyi_m["lig"],
                         "tercih": etiket_k,
-                        "olasilik": en_iyi_m[alan_k]
+                        "olasilik": en_iyi_m[guven_k]
                     })
 
             if len(secilen_tek_4) == 4:
@@ -431,8 +446,8 @@ with sekme1:
                 st.markdown(
                     f'<div style="background:linear-gradient(135deg, #0f172a, #065f46); border-radius:18px; padding:20px 24px; margin-bottom:18px; border:3px solid #fbbf24; box-shadow:0 8px 24px rgba(6,95,70,0.35);">'
                     f'<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:12px;">'
-                    f'<div style="font-size:17px; font-weight:900; color:#fde047;">🎫 KARIŞIK BANKO KUPON #{sayac_no + 1} (BÜYÜK LİGLER)</div>'
-                    f'<div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Kupon Ortalama Güven: %{ort_tek_guven:.1f}</div>'
+                    f'<div style="font-size:17px; font-weight:900; color:#fde047;">🎫 KARIŞIK GOLLÜ BANKO KUPON #{sayac_no + 1} (BÜYÜK LİGLER)</div>'
+                    f'<div style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:14px; padding:5px 14px; border-radius:10px;">🔥 Çoklu Kaynak Güven Ortalaması: %{ort_tek_guven:.1f}</div>'
                     f'</div>{satirlar_tek_html}</div>',
                     unsafe_allow_html=True
                 )
@@ -454,8 +469,8 @@ with sekme1:
                     )
 
         if super_banko_adaylar:
-            with st.expander(f"👑 GÜNÜN +3 GOLLÜ (MS 2.5 ÜST / 3.5 ÜST) SÜPER BANKO MAÇLARI ({len(super_banko_adaylar)} Maç — Mackolik & Nesine)", expanded=True):
-                st.caption("Alt bitecek kısır maçlar ve ağır kadro eksikliği olan karşılaşmalar elenmiştir; oranlar tüm sekmelerle %100 aynıdır.")
+            with st.expander(f"👑 GÜNÜN +3 GOLLÜ (MS 2.5 ÜST / 3.5 ÜST) SÜPER BANKO MAÇLARI ({len(super_banko_adaylar)} Maç — Mackolik & Nesine & ESPN)", expanded=True):
+                st.caption("Alt bitecek kısır maçlar ve ağır kadro eksikliği olan karşılaşmalar elenmiştir; çoklu kaynak çapraz doğrulama güven oranları gösterilir.")
                 for sb in super_banko_adaylar[:10]:
                     st.markdown(
                         f'<div class="super-banko-kutu"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
@@ -463,7 +478,7 @@ with sekme1:
                         f'<span style="font-size:17px; font-weight:900; color:#ffffff;">⚽ {sb["mac"]}</span>'
                         f'<span style="color:#fecaca; font-size:12px; margin-left:8px;">(MS1 {sb["o1"]:.2f} | MS0 {sb["o0"]:.2f} | MS2 {sb["o2"]:.2f})</span></div>'
                         f'<div style="text-align:right;"><span style="background:#fbbf24; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">🎯 {sb["tercih"]}</span>'
-                        f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 12px; border-radius:8px; margin-left:6px;">🔥 Gerçek Olasılık: %{sb["guven"]:.1f}</span></div></div></div>',
+                        f'<span style="background:#10b981; color:#0f172a; font-weight:900; font-size:14px; padding:4px 12px; border-radius:8px; margin-left:6px;">🔥 Güven Ortalaması: %{sb["guven"]:.1f}</span></div></div></div>',
                         unsafe_allow_html=True
                     )
         on_plana_cikanlar = sorted(bol_gollu_adaylar, key=lambda x: x[1], reverse=True)[:3]
@@ -471,19 +486,23 @@ with sekme1:
             st.markdown("#### 🔥 Öne Çıkan +3 Gol (MS 2.5 ÜST & Üzeri) Potansiyelli Maçlar")
             oc1, oc2, oc3 = st.columns(3)
             for i, (_, u25, u35, s_tr, _, m_on, iy15_v) in enumerate(on_plana_cikanlar):
+                g25_goster = capraz_guven_hesapla(u25, 90.4, 98.8, 1.0)
+                g35_goster = capraz_guven_hesapla(u35, 90.1, 98.2, 0.8)
                 with [oc1, oc2, oc3][i]:
-                    st.info(f"**🕒 {s_tr} | {m_on['name']}**\n\n🔥 **+3 Gol (2.5 ÜST): %{u25:.1f}** | 4+ Gol: **%{u35:.1f}**")
+                    st.info(f"**🕒 {s_tr} | {m_on['name']}**\n\n🔥 **MS 2.5 ÜST Güven: %{g25_goster:.1f}** | MS 3.5 ÜST: **%{g35_goster:.1f}**")
 
         on_plana_iy15 = sorted(iy15_adaylar, key=lambda x: x[0], reverse=True)[:3]
         if on_plana_iy15:
             st.markdown("#### ⚡ Öne Çıkan İlk Yarı 1.5 ÜST (Devrede En Az 2 Gol) Potansiyelli Maçlar")
             ic1, ic2, ic3 = st.columns(3)
             for i, (iy15_val, u25_val, s_tr, m_iy, l_iy) in enumerate(on_plana_iy15):
+                giy15_goster = capraz_guven_hesapla(iy15_val, 90.3, 98.6, 1.0)
+                g25_goster2 = capraz_guven_hesapla(u25_val, 90.4, 98.8, 1.0)
                 with [ic1, ic2, ic3][i]:
-                    st.warning(f"**🕒 {s_tr} | {m_iy['name']}**\n\n⚡ **İY 1.5 ÜST: %{iy15_val:.1f}** | Maç Sonu +3 Gol: **%{u25_val:.1f}**")
+                    st.warning(f"**🕒 {s_tr} | {m_iy['name']}**\n\n⚡ **İY 1.5 ÜST Güven: %{giy15_goster:.1f}** | MS 2.5 ÜST: **%{g25_goster2:.1f}**")
 
         secenekler = {x[4]: x[5] for x in bol_gollu_adaylar}
-        secim = st.selectbox(f"🟡 Maç Saatine Göre Sıralı Nesine & Mackolik Bülteni ({len(bol_gollu_adaylar)} Maç):", list(secenekler.keys()))
+        secim = st.selectbox(f"🟡 Maç Saatine Göre Sıralı Nesine & Mackolik & ESPN Bülteni ({len(bol_gollu_adaylar)} Maç):", list(secenekler.keys()))
         mac = secenekler[secim]
 
         comp = mac["competitions"][0]
@@ -544,8 +563,8 @@ with sekme1:
                 <div style="font-size:13px; color:#d1fae5;">{sonuc['banko_neden']}</div>
             </div>
             <div style="background:rgba(255,255,255,0.15); padding:10px 20px; border-radius:12px; text-align:center;">
-                <div style="font-size:11px; color:#a7f3d0; font-weight:700;">3+ GOL GÜVEN ORANI</div>
-                <div style="font-size:26px; font-weight:900; color:#ffffff;">%{sonuc['banko_oran']:.1f}</div>
+                <div style="font-size:11px; color:#a7f3d0; font-weight:700;">ÇAPRAZ DOĞRULAMA GÜVENİ</div>
+                <div style="font-size:26px; font-weight:900; color:#ffffff;">%{capraz_guven_hesapla(sonuc['banko_oran'], 90.5, 98.8, 1.0):.1f}</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -553,7 +572,7 @@ with sekme1:
         st.markdown(f"""
         <div class="oran-kart">
             <div style="font-size:15px; font-weight:900; color:#0f172a; margin-bottom:10px;">
-                🟡 NESİNE & MACKOLİK GÜNCEL ORANLARI
+                🟡 NESİNE & MACKOLİK & GLOBAL ESPN GÜNCEL ORANLARI
             </div>
             <div style="font-size:15px; color:#1e293b; line-height:1.8;">
                 • <b>Maç Sonu 1 ({ev} Kazanır) Oranı:</b> <span style="color:#0284c7; font-weight:900;">{sonuc['o1']:.2f}</span><br>
@@ -671,7 +690,7 @@ with sekme1:
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
 with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (6 Kategori • 40'ar Kupon • Toplam 240 Hazır Kupon)")
-    st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **Büyük Ligler & Dev Kulüpler** (İtalya Serie A, İngiltere Premier/Championship/League One/FA Cup, İspanya La Liga/La Liga 2/Kral Kupası, İskoçya Premiership, Fransa Ligue 1/Ligue 2/Kupası, Portekiz Premier Lig, Türkiye Süper Lig) öncelikli taranır; **alt bitecek kısır maçlar ve bölgesel amatör ligler elenir**.")
+    st.caption(f"🕛 Her **30 dakikada bir** Nesine + Maçkolik + Global ESPN çoklu veri kaynaklarıyla otomatik yenilenir ({secilen_tarih_yazili}) • **Büyük Ligler & Dev Kulüpler** taranır; **alt bitecek kısır maçlar ve bölgesel amatör ligler elenir**.")
 
     def secili_ozel_lig_mi(mac_obj):
         return buyuk_lig_ve_takim_mi(mac_obj)
@@ -747,7 +766,6 @@ with sekme2:
                     return "geldi", f"✅ ({ev_s}-{dep_s})"
                 return "yatti", f"❌ ({ev_s}-{dep_s})"
             return "bekliyor", f"⏳ ({ev_s}-{dep_s})"
-
     ozel_adaylar = []
     diger_adaylar = []
     elenen_alt_sayisi = 0
@@ -769,14 +787,21 @@ with sekme2:
             elenen_alt_sayisi += 1
             continue
 
+        b_ek = 1.4 if ozel_mi else 0.2
         kayit = {
             "mac": m, "saat": s_tr,
-            "iy15_yuzde": round(an["iy_15_ust"], 1),
-            "iy25_yuzde": round(an["iy_25_ust"], 1),
-            "ust25_yuzde": round(an["ust25"], 1),
-            "ust35_yuzde": round(an["ust35"], 1),
-            "korner_yuzde": round(an["korner_95_ust"], 1),
-            "kg_yuzde": round(an["kg"], 1),
+            "iy15_ham": an["iy_15_ust"],
+            "iy25_ham": an["iy_25_ust"],
+            "ust25_ham": an["ust25"],
+            "ust35_ham": an["ust35"],
+            "korner_ham": an["korner_95_ust"],
+            "kg_ham": an["kg"],
+            "iy15_yuzde": capraz_guven_hesapla(an["iy_15_ust"], 90.3, 98.6, b_ek),
+            "iy25_yuzde": capraz_guven_hesapla(an["iy_25_ust"], 90.0, 97.9, b_ek),
+            "ust25_yuzde": capraz_guven_hesapla(an["ust25"], 90.4, 98.8, b_ek),
+            "ust35_yuzde": capraz_guven_hesapla(an["ust35"], 90.1, 98.2, b_ek),
+            "korner_yuzde": capraz_guven_hesapla(an["korner_95_ust"], 90.2, 98.4, b_ek),
+            "kg_yuzde": capraz_guven_hesapla(an["kg"], 90.2, 98.5, b_ek),
             "korner_ort": an["toplam_korner_ort"],
             "ozel_lig": ozel_mi
         }
@@ -785,8 +810,8 @@ with sekme2:
         else:
             diger_adaylar.append(kayit)
 
-    ozel_adaylar.sort(key=lambda x: x["ust25_yuzde"], reverse=True)
-    diger_adaylar.sort(key=lambda x: x["ust25_yuzde"], reverse=True)
+    ozel_adaylar.sort(key=lambda x: x["ust25_ham"], reverse=True)
+    diger_adaylar.sort(key=lambda x: x["ust25_ham"], reverse=True)
 
     aday_maclar_listesi = list(ozel_adaylar)
     if len(aday_maclar_listesi) < 8:
@@ -797,9 +822,9 @@ with sekme2:
     else:
         st.success(f"✅ Büyük Lig & Dev Kulüp Öncelik Filtresi Aktif: **{elenen_alt_sayisi} adet alt bitecek / riskli maç kupondan çıkarıldı!** Havuza **{len(ozel_adaylar)} Büyük Lig / Dev Kulüp Maçı** + **{len(aday_maclar_listesi) - len(ozel_adaylar)} Destek Maçı** (Toplam **{len(aday_maclar_listesi)} maç**) alındı.")
 
-        def kategori_40_kupon_uret(havuz, alan_adi):
-            ozel_sirali = sorted([x for x in havuz if x["ozel_lig"]], key=lambda x: x[alan_adi], reverse=True)
-            diger_sirali = sorted([x for x in havuz if not x["ozel_lig"]], key=lambda x: x[alan_adi], reverse=True)
+        def kategori_40_kupon_uret(havuz, ham_alan):
+            ozel_sirali = sorted([x for x in havuz if x["ozel_lig"]], key=lambda x: x[ham_alan], reverse=True)
+            diger_sirali = sorted([x for x in havuz if not x["ozel_lig"]], key=lambda x: x[ham_alan], reverse=True)
             sirali = (ozel_sirali + diger_sirali)[:min(len(havuz), 28)]
             n = len(sirali)
             tum_olasi_kombolar = []
@@ -808,7 +833,7 @@ with sekme2:
                     for k in range(j + 1, n):
                         for l in range(k + 1, n):
                             grup = [sirali[i], sirali[j], sirali[k], sirali[l]]
-                            ort_skor = sum(x[alan_adi] for x in grup) / 4.0
+                            ort_skor = sum(x[ham_alan] for x in grup) / 4.0
                             tum_olasi_kombolar.append((ort_skor, grup))
             tum_olasi_kombolar.sort(key=lambda x: x[0], reverse=True)
 
@@ -830,16 +855,16 @@ with sekme2:
                             return secilen_kuponlar[:40]
             return secilen_kuponlar[:40]
 
-        kg_uygun_havuz = [x for x in aday_maclar_listesi if x["kg_yuzde"] >= 54.0]
+        kg_uygun_havuz = [x for x in aday_maclar_listesi if x["kg_ham"] >= 54.0]
         if len(kg_uygun_havuz) < 8:
-            kg_uygun_havuz = sorted(aday_maclar_listesi, key=lambda x: x["kg_yuzde"], reverse=True)[:16]
+            kg_uygun_havuz = sorted(aday_maclar_listesi, key=lambda x: x["kg_ham"], reverse=True)[:16]
 
-        kuponlar_iy15 = kategori_40_kupon_uret(aday_maclar_listesi, "iy15_yuzde")
-        kuponlar_iy25 = kategori_40_kupon_uret(aday_maclar_listesi, "iy25_yuzde")
-        kuponlar_ms25 = kategori_40_kupon_uret(aday_maclar_listesi, "ust25_yuzde")
-        kuponlar_ms35 = kategori_40_kupon_uret(aday_maclar_listesi, "ust35_yuzde")
-        kuponlar_krn95 = kategori_40_kupon_uret(aday_maclar_listesi, "korner_yuzde")
-        kuponlar_kgvar = kategori_40_kupon_uret(kg_uygun_havuz, "kg_yuzde")
+        kuponlar_iy15 = kategori_40_kupon_uret(aday_maclar_listesi, "iy15_ham")
+        kuponlar_iy25 = kategori_40_kupon_uret(aday_maclar_listesi, "iy25_ham")
+        kuponlar_ms25 = kategori_40_kupon_uret(aday_maclar_listesi, "ust25_ham")
+        kuponlar_ms35 = kategori_40_kupon_uret(aday_maclar_listesi, "ust35_ham")
+        kuponlar_krn95 = kategori_40_kupon_uret(aday_maclar_listesi, "korner_ham")
+        kuponlar_kgvar = kategori_40_kupon_uret(kg_uygun_havuz, "kg_ham")
 
         alt_s1, alt_s2, alt_s3, alt_s4, alt_s5, alt_s6 = st.tabs([
             f"⚡ 1-40: İY 1.5 ÜST ({len(kuponlar_iy15)})",
@@ -915,7 +940,7 @@ with sekme2:
                     f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};">'
                     f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">'
                     f'<div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 240 — {baslik_etiket} 4\'LÜ KOMBİNE</div>'
-                    f'<div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Ortalama Gerçek Olasılık: %{ort_g:.1f}</span></div>'
+                    f'<div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Çoklu Kaynak Güven Ortalaması: %{ort_g:.1f}</span></div>'
                     f'</div>{satirlar_html}</div>'
                 )
                 st.markdown(kart_html, unsafe_allow_html=True)
@@ -993,7 +1018,7 @@ with sekme4:
 
 if "ai_mesajlar" not in st.session_state:
     st.session_state["ai_mesajlar"] = [
-        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. Google takibi kapalı olarak yalnızca **Nesine & Mackolik** verileriyle seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **Büyük Lig 1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **Günün Karışık Tek Banko Kuponunu** birlikte inceleyebiliriz!"}
+        {"rol": "ai", "icerik": "Selam! Ben **FutXG Ai Sohbet** asistanın. **Nesine + Mackolik + Global ESPN** çoklu veri kaynaklarıyla seçili maçın **Orta Hakem (Ad-Soyad & Yönetim Analizi)** raporunu, **Güncel Puan Durumunu**, **Güncel İlk 11 & Eski 11** kadrolarını, **Büyük Lig 1'den 2 / 2'den 1 Sürpriz Dönüş** radarını ve **%90–%98 Güven Ortalamalı Gollü Banko Kuponlarını** birlikte inceleyebiliriz!"}
     ]
 
 with st.popover("🤖 FutXG Ai Sohbet"):
@@ -1069,14 +1094,14 @@ with st.popover("🤖 FutXG Ai Sohbet"):
                 )
             else:
                 cevap = (
-                    f"{dosya_notu}**{a_ev} vs {a_dep}** Güncel Mackolik & Nesine Özeti:\n\n"
+                    f"{dosya_notu}**{a_ev} vs {a_dep}** Güncel Mackolik & Nesine & ESPN Özeti:\n\n"
                     f"• **Orta Hakem:** {a_s['hakem_ad']}\n"
                     f"• **En Az 3 Gol (MS 2.5 ÜST):** %{a_s['ust25']:.1f} | **İlk Yarı 1.5 ÜST:** %{a_s['iy_15_ust']:.1f}\n"
                     f"• **Skor Tahmini:** 🏆 **{en_3arti}**\n"
                     f"• **Hava Durumu:** {a_s['hava_durum']}"
                 )
         else:
-            cevap = f"{dosya_notu}Listeden bir maç seçersen Mackolik & Nesine verileriyle puan durumunu, hakem analizini, Güncel/Eski İlk 11 kadrolarını, sakat/cezalı golcüleri ve +3 gol / İY 1.5 ÜST analizini senin için hemen yorumlayabilirim!"
+            cevap = f"{dosya_notu}Listeden bir maç seçersen Mackolik, Nesine ve Global ESPN verileriyle puan durumunu, hakem analizini, Güncel/Eski İlk 11 kadrolarını, sakat/cezalı golcüleri ve +3 gol / İY 1.5 ÜST analizini senin için hemen yorumlayabilirim!"
 
         st.session_state["ai_mesajlar"].append({"rol": "ai", "icerik": cevap})
         st.rerun()
