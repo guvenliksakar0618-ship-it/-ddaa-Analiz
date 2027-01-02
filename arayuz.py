@@ -8,6 +8,10 @@ def onbellekli_bulten_getir(tarih_kodu):
     return gunun_tum_maclarini_cek(tarih_kodu)
 
 @st.cache_data(ttl=1800, show_spinner=False)
+def onbellekli_hizli_analiz(mac_dict):
+    return gercek_veri_ve_analiz(mac_dict, hizli_mod=True)
+
+@st.cache_data(ttl=1800, show_spinner=False)
 def onbellekli_detayli_analiz(mac_dict):
     return gercek_veri_ve_analiz(mac_dict)
 
@@ -255,7 +259,7 @@ with sekme1:
         surpriz_donus_adaylar = []
 
         for m in baslamamis_maclar:
-            an_tekil = onbellekli_detayli_analiz(m)
+            an_tekil = onbellekli_hizli_analiz(m)
             ust25_p = an_tekil["ust25"]
             ust35_p = an_tekil["ust35"]
             iy15_p = an_tekil["iy_15_ust"]
@@ -338,6 +342,7 @@ with sekme1:
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
+
         on_plana_cikanlar = sorted(bol_gollu_adaylar, key=lambda x: x[1], reverse=True)[:3]
         if on_plana_cikanlar:
             st.markdown("#### 🔥 Öne Çıkan +3 Gol (MS 2.5 ÜST & Üzeri) Potansiyelli Maçlar")
@@ -541,9 +546,11 @@ with sekme1:
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.session_state["aktif_mac_bilgi"] = (ev, dep, sonuc)
+
+
 with sekme2:
     st.markdown("### 🎫 Günlük 4 Lü Kombine Merkezi (5 Kategori • 40'ar Kupon • Toplam 200 Hazır Kupon)")
-    st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **11 Özel Lig** (İtalya Serie A, İngiltere Premier Lig, İngiltere 1. Lig / Championship / League One, İspanya La Liga, İspanya 2. Lig, İskoçya Premiership, Fransa Ligue 1, Fransa Ligue 2, Portekiz Premier Lig, Türkiye Süper Lig, Türkiye Süper Kupa) öncelikli taranır; **alt bitecek kısır maçlar ve ağır sakat/cezalı eksikliği olan maçlar kupondan elenir**.")
+    st.caption(f"🕛 Her **30 dakikada bir** Nesine & Maçkolik verileriyle otomatik yenilenir ({secilen_tarih_yazili}) • **11 Özel Lig** (İtalya Serie A, İngiltere Premier Lig, İngiltere 1. Lig / Championship / League One, İspanya La Liga, İspanya 2. Lig, İskoçya Premiership, Fransa Ligue 1, Fransa Ligue 2, Portekiz Premier Lig, Türkiye Süper Lig, Türkiye Süper Kupa) öncelikli taranır; **alt bitecek kısır maçlar kupondan elenir**.")
 
     def secili_ozel_lig_mi(mac_obj):
         m_ad = mac_obj.get("name", "")
@@ -648,7 +655,7 @@ with sekme2:
             continue
         gorulen_mac_adlari.add(m_ad_anahtar)
         _, s_tr, _ = tr_tarih_saat_bul(m)
-        an = onbellekli_detayli_analiz(m)
+        an = onbellekli_hizli_analiz(m)
 
         if an.get("riskli_alt_mac", False) or an["ust25"] < 52.0:
             elenen_alt_sayisi += 1
@@ -684,7 +691,7 @@ with sekme2:
         def kategori_40_kupon_uret(havuz, alan_adi):
             ozel_sirali = sorted([x for x in havuz if x["ozel_lig"]], key=lambda x: x[alan_adi], reverse=True)
             diger_sirali = sorted([x for x in havuz if not x["ozel_lig"]], key=lambda x: x[alan_adi], reverse=True)
-            sirali = (ozel_sirali + diger_sirali)[:min(len(havuz), 30)]
+            sirali = (ozel_sirali + diger_sirali)[:min(len(havuz), 28)]
             n = len(sirali)
             tum_olasi_kombolar = []
             for i in range(n):
@@ -727,7 +734,6 @@ with sekme2:
             f"💥 121-160: MS 3.5 ÜST ({len(kuponlar_ms35)} Kupon)",
             f"🚩 161-200: 9.5 ÜST KORNER ({len(kuponlar_krn95)} Kupon)"
         ])
-
         def kupon_listesi_bas(baslangic_no, kupon_grubu, mod_tipi, arka_gradient):
             for idx_k, k_maclar in enumerate(kupon_grubu, baslangic_no):
                 satirlar_html = ""
@@ -762,7 +768,16 @@ with sekme2:
                     rozet_renk = "#22c55e" if m_durum == "geldi" else ("#ef4444" if m_durum == "yatti" else "#94a3b8")
 
                     toplam_guven += yuzde_val
-                    satirlar_html += f'<div style="background:rgba(255,255,255,0.09); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;"><div><span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_sira}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {item["saat"]} (TSİ)</span> <span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br><span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj["name"]}</span><span style="color:#a7f3d0; font-size:12px; font-weight:700;">{ek_bilgi}</span></div><div style="text-align:right;"><span style="background:{rozet_renk}; color:#0f172a; font-weight:900; font-size:12px; padding:3px 9px; border-radius:6px; margin-right:6px;">{m_rozet}</span><span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">{tercih_yazi}</span> <span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{yuzde_val:.1f}</span></div></div>'
+                    satirlar_html += (
+                        f'<div style="background:rgba(255,255,255,0.09); border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">'
+                        f'<div><span style="color:#38bdf8; font-weight:900; font-size:12px;">{m_sira}. MAÇ • 📅 {secilen_tarih_yazili} • 🕒 {item["saat"]} (TSİ)</span> '
+                        f'<span style="color:#cbd5e1; font-size:11px; margin-left:6px;">({l_isim})</span><br>'
+                        f'<span style="font-size:16px; font-weight:800; color:#ffffff;">⚽ {m_obj["name"]}</span>'
+                        f'<span style="color:#a7f3d0; font-size:12px; font-weight:700;">{ek_bilgi}</span></div>'
+                        f'<div style="text-align:right;"><span style="background:{rozet_renk}; color:#0f172a; font-weight:900; font-size:12px; padding:3px 9px; border-radius:6px; margin-right:6px;">{m_rozet}</span>'
+                        f'<span style="background:#f59e0b; color:#0f172a; font-weight:900; font-size:12px; padding:3px 10px; border-radius:6px;">{tercih_yazi}</span> '
+                        f'<span style="color:#fde047; font-weight:900; font-size:15px; margin-left:6px;">%{yuzde_val:.1f}</span></div></div>'
+                    )
 
                 if "yatti" in mac_sonuclari:
                     kupon_durum_html = '<span style="background:#dc2626; color:#ffffff; font-weight:900; font-size:14px; padding:5px 14px; border-radius:8px; border:2px solid #fca5a5;">❌ KUPON YATTI</span>'
@@ -777,7 +792,13 @@ with sekme2:
                 ort_g = toplam_guven / 4.0
                 baslik_map = {"iy15": "İY 1.5 ÜST", "iy25": "İY 2.5 ÜST", "ust25": "MS 2.5 ÜST", "ust35": "MS 3.5 ÜST", "korner": "9.5 ÜST KORNER"}
                 baslik_etiket = baslik_map.get(mod_tipi, "KOMBİNE")
-                kart_html = f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;"><div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 200 — {baslik_etiket} 4\'LÜ KOMBİNE</div><div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Ortalama Gerçek Olasılık: %{ort_g:.1f}</span></div></div>{satirlar_html}</div>'
+                kart_html = (
+                    f'<div style="background:{arka_gradient}; color:#ffffff; border-radius:16px; padding:18px 22px; margin-bottom:14px; border:3px solid {cerceve_renk};">'
+                    f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">'
+                    f'<div style="font-size:18px; font-weight:900; color:#fde047;">🎫 KUPON #{idx_k} / 200 — {baslik_etiket} 4\'LÜ KOMBİNE</div>'
+                    f'<div>{kupon_durum_html} <span style="background:#10b981; color:#0f172a; font-weight:900; font-size:13px; padding:5px 12px; border-radius:8px; margin-left:6px;">Ortalama Gerçek Olasılık: %{ort_g:.1f}</span></div>'
+                    f'</div>{satirlar_html}</div>'
+                )
                 st.markdown(kart_html, unsafe_allow_html=True)
 
         with alt_s1:
