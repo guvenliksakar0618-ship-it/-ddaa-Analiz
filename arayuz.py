@@ -287,27 +287,31 @@ with sekme1:
             p_2den1 = an_tekil.get("iht_2_1", 0)
             oran_1den2 = float(an_tekil.get("iyms_12_oran", 0) or 0)
             oran_2den1 = float(an_tekil.get("iyms_21_oran", 0) or 0)
-            nesine_bulten_mi = str(m.get("id", "")).startswith("ns_") and an_tekil["o1"] > 1.01 and an_tekil["o2"] > 1.01
+            nesine_acik_mi = str(m.get("id", "")).startswith("ns_") and oran_1den2 > 1.01 and oran_2den1 > 1.01
 
-            if nesine_bulten_mi and max(p_1den2, p_2den1) >= 1.5:
+            if nesine_acik_mi and max(p_1den2, p_2den1) >= 1.5:
                 if p_2den1 >= p_1den2:
-                    d_tip, d_oran = "🚨 2'DEN 1 (İY 2 / MS 1 — Şikeli / Ters Köşe Dönüş)", p_2den1
+                    d_tip = "🚨 2'DEN 1 (İY 2 / MS 1 — Şikeli / Ters Köşe Dönüş)"
+                    d_ihtimal = p_2den1
+                    tek_oran_metin = f"🟡 Nesine 2'den 1 Oranı: {oran_2den1:.2f}"
                 else:
-                    d_tip, d_oran = "🚨 1'DEN 2 (İY 1 / MS 2 — Şikeli / Ters Köşe Dönüş)", p_1den2
+                    d_tip = "🚨 1'DEN 2 (İY 1 / MS 2 — Şikeli / Ters Köşe Dönüş)"
+                    d_ihtimal = p_1den2
+                    tek_oran_metin = f"🟡 Nesine 1'den 2 Oranı: {oran_1den2:.2f}"
                 surpriz_donus_adaylar.append({
                     "dt": tr_dt_val, "saat": saat_tr, "mac": m["name"], "lig": l_ad,
-                    "tip": d_tip, "oran": round(d_oran, 2),
-                    "oran_1den2": oran_1den2, "oran_2den1": oran_2den1
+                    "tip": d_tip, "oran": round(d_ihtimal, 2),
+                    "tek_oran_metin": tek_oran_metin
                 })
 
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
         super_banko_adaylar.sort(key=lambda x: x["guven"], reverse=True)
         surpriz_donus_adaylar.sort(key=lambda x: x["oran"], reverse=True)
 
-        with st.expander(f"🕵️ ŞİKELİ MAÇ & SÜRPRİZ DÖNÜŞ RADARI — 1'DEN 2 / 2'DEN 1 ({len(surpriz_donus_adaylar)} Maç — Nesine İY/MS Açık Maçlar)", expanded=True):
-            st.caption("Nesine bültenindeki maçlar tek tek analiz edilerek 1'den 2 (İY 1 / MS 2) ve 2'den 1 (İY 2 / MS 1) ters köşe dönüş ihtimali en yüksek maçlar listelenmiştir.")
+        with st.expander(f"🕵️ ŞİKELİ MAÇ & SÜRPRİZ DÖNÜŞ RADARI — 1'DEN 2 / 2'DEN 1 ({len(surpriz_donus_adaylar)} Maç — Nesine Oranları Açık Maçlar)", expanded=True):
+            st.caption("Nesine bülteninde oranları kapalı olan maçlar tamamen elenmiştir; her maç için yalnızca öne çıkan tek seçenek ve Nesine oranı gösterilir.")
             if not surpriz_donus_adaylar:
-                st.info("Bu tarihte Nesine bülteninde henüz 1'den 2 veya 2'den 1 dönüş sinyali veren maç bulunmuyor.")
+                st.info("Bu tarihte Nesine bülteninde henüz 1'den 2 veya 2'den 1 oranı açık dönüş sinyalli maç bulunmuyor.")
             else:
                 for sd in surpriz_donus_adaylar[:12]:
                     st.markdown(f"""
@@ -316,7 +320,7 @@ with sekme1:
                             <div>
                                 <span style="color:#7dd3fc; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sd['saat']} (TSİ) • {sd['lig']}</span><br>
                                 <span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {sd['mac']}</span><br>
-                                <span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:13px; font-weight:900; padding:3px 10px; border-radius:6px; display:inline-block; margin-top:4px;">🟡 Nesine İY/MS Oranları ➔ 1'den 2: {sd['oran_1den2']:.2f} &nbsp;|&nbsp; 2'den 1: {sd['oran_2den1']:.2f}</span>
+                                <span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:13px; font-weight:900; padding:3px 10px; border-radius:6px; display:inline-block; margin-top:4px;">{sd['tek_oran_metin']}</span>
                             </div>
                             <div style="text-align:right;">
                                 <span style="background:#38bdf8; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{sd['tip']}</span>
