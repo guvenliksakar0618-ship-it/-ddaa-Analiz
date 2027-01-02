@@ -168,6 +168,7 @@ def nesine_bulten_cek(tarih_str):
                     continue
 
                 o1, o0, o2, ust25_o = 0.0, 0.0, 0.0, 0.0
+                iyms_12_o, iyms_21_o = 0.0, 0.0
                 iy15_acik = False
                 korner_acik = False
                 ma_listesi = ev_obj.get("MA", []) or []
@@ -204,6 +205,15 @@ def nesine_bulten_cek(tarih_str):
                         for oc in oca_list:
                             if str(oc.get("N", "")) in ("2", "Üst", "Ü", "2.5 Üst"):
                                 ust25_o = float(str(oc.get("O", 0) or 0).replace(",", "."))
+                    elif mt in ("IYMS", "1X21X2", "HTFT", "3", "4", "5", "6") or ("ilk yarı" in mn and "maç son" in mn) or ("iy" in mn and "ms" in mn):
+                        for oc in oca_list:
+                            n_iyms = str(oc.get("N", "")).strip().upper().replace(" ", "")
+                            val_iyms = float(str(oc.get("O", 0) or 0).replace(",", "."))
+                            if val_iyms > 1.01:
+                                if n_iyms in ("1/2", "1-2", "12"):
+                                    iyms_12_o = val_iyms
+                                elif n_iyms in ("2/1", "2-1", "21"):
+                                    iyms_21_o = val_iyms
 
                     if gecerli_oran_var:
                         if ("ilk yarı" in mn and "1.5" in mn) or ("iy" in mn and "1.5" in mn) or (mt in ("IYAU15", "1HAU15", "IY15", "7", "8") and ("1.5" in sov or "1.5" in mn or sov == "")):
@@ -248,7 +258,7 @@ def nesine_bulten_cek(tarih_str):
                             {"homeAway": "away", "score": "0", "team": {"id": f"{bid}_2", "displayName": dep_ad}}
                         ]
                     }],
-                    "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o}
+                    "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o, "iyms_12": iyms_12_o, "iyms_21": iyms_21_o}
                 })
     except Exception:
         pass
@@ -356,14 +366,13 @@ def gunun_tum_maclarini_cek(tarih_str):
                                 {"homeAway": "away", "score": dep_skor, "team": {"id": str(m[3]), "displayName": dep_ad}}
                             ]
                         }],
-                        "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o}
+                        "nesine_oran": {"o1": o1, "o0": o0, "o2": o2, "ust25": ust25_o, "iyms_12": 0.0, "iyms_21": 0.0}
                     })
     except Exception:
         pass
 
     maclar.sort(key=lambda x: tr_tarih_saat_bul(x)[2])
     return maclar
-
 def mk_raw_id_bul(mac_obj, ev_ad="", dep_ad=""):
     mid = str(mac_obj.get("id", ""))
     if mid.startswith("mk_"):
@@ -874,7 +883,6 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         if son_1_saat_aktif else
         f"✅ Nesine & Mackolik Canlı Kadro, Performans & Hakem Sentezi ({lig_ismi})"
     )
-
     ev_g = [poisson.pmf(i, ev_xg) for i in range(8)]
     dep_g = [poisson.pmf(i, dep_xg) for i in range(8)]
     mat = np.outer(ev_g, dep_g)
@@ -1101,6 +1109,8 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         "banko_etiket": banko_etiket,
         "ms1": ms1, "ms0": ms0, "ms2": ms2,
         "o1": oran_bilgi["o1"], "o0": oran_bilgi["o0"], "o2": oran_bilgi["o2"],
+        "iyms_12_oran": float(ns.get("iyms_12", 0) or 0),
+        "iyms_21_oran": float(ns.get("iyms_21", 0) or 0),
         "dusen_yazilar": oran_bilgi["dusen_yazilar"],
         "yukselen_yazilar": oran_bilgi["yukselen_yazilar"],
         "sabit_yazilar": oran_bilgi["sabit_yazilar"],
@@ -1198,4 +1208,3 @@ def lig_puan_durumu_cek(mac_obj, ev_ad, dep_ad, o1=2.10, o2=3.10):
             tablo_satirlar.sort(key=lambda x: int(x["Sıra"]) if str(x["Sıra"]).isdigit() else 99)
 
     return ev_bilgi, dep_bilgi, tablo_satirlar
-
