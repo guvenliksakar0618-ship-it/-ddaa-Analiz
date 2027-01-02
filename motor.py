@@ -114,6 +114,7 @@ def tr_tarih_saat_bul(mac_obj):
     if "tr_saat" in mac_obj:
         return mac_obj["tr_gun"], mac_obj["tr_saat"], mac_obj["tr_dt"]
     return "", "--:--", datetime.max
+
 def nesine_bulten_cek(tarih_str):
     ns_api = "https://cdnbulten." + "nesine" + ".com/api/bulten/getprebultenfull"
     ns_ref = "https://www." + "nesine" + ".com/"
@@ -204,15 +205,15 @@ def nesine_bulten_cek(tarih_str):
                         for oc in oca_list:
                             if str(oc.get("N", "")) in ("2", "Üst", "Ü", "2.5 Üst"):
                                 ust25_o = float(str(oc.get("O", 0) or 0).replace(",", "."))
-                    elif mt in ("IYMS", "1X21X2", "HTFT", "3", "4", "5", "6") or ("ilk yarı" in mn and "maç son" in mn) or ("iy" in mn and "ms" in mn):
-                        for oc in oca_list:
-                            n_iyms = str(oc.get("N", "")).strip().upper().replace(" ", "")
-                            val_iyms = float(str(oc.get("O", 0) or 0).replace(",", "."))
-                            if val_iyms > 1.01:
-                                if n_iyms in ("1/2", "1-2", "12"):
-                                    iyms_12_o = val_iyms
-                                elif n_iyms in ("2/1", "2-1", "21"):
-                                    iyms_21_o = val_iyms
+
+                    for oc in oca_list:
+                        n_iyms = str(oc.get("N", "")).strip().upper().replace(" ", "")
+                        val_iyms = float(str(oc.get("O", 0) or 0).replace(",", "."))
+                        if val_iyms > 1.01:
+                            if n_iyms in ("1/2", "1-2"):
+                                iyms_12_o = val_iyms
+                            elif n_iyms in ("2/1", "2-1"):
+                                iyms_21_o = val_iyms
 
                     if gecerli_oran_var:
                         if ("ilk yarı" in mn and "1.5" in mn) or ("iy" in mn and "1.5" in mn) or (mt in ("IYAU15", "1HAU15", "IY15", "7", "8") and ("1.5" in sov or "1.5" in mn or sov == "")):
@@ -247,6 +248,7 @@ def nesine_bulten_cek(tarih_str):
                     "ns_hakem": hakem_ns,
                     "iy15_acik": iy15_acik,
                     "korner_acik": korner_acik,
+                    "market_sayisi": len(ma_listesi),
                     "kirmizi_ev": 0, "kirmizi_dep": 0,
                     "iy_skor_ev": -1, "iy_skor_dep": -1,
                     "league": {"name": lig_tam, "slug": lig_ad_ham.lower()},
@@ -355,6 +357,7 @@ def gunun_tum_maclarini_cek(tarih_str):
                         "ns_hakem": "",
                         "iy15_acik": False,
                         "korner_acik": False,
+                        "market_sayisi": 0,
                         "kirmizi_ev": kirmizi_ev, "kirmizi_dep": kirmizi_dep,
                         "iy_skor_ev": iy_skor_ev, "iy_skor_dep": iy_skor_dep,
                         "league": {"name": lig_ad, "slug": lig_ad.lower()},
@@ -1074,8 +1077,13 @@ def gercek_veri_ve_analiz(mac, hizli_mod=False, canli_mod=False):
         detay["hakem_ad"], kalan_toplam_xg
     )
 
-    iyms_12_hesap = round(float(ns.get("iyms_12", 0) or 0) if float(ns.get("iyms_12", 0) or 0) > 1.01 else max(14.0, min(48.0, o2 * 9.5 + o1 * 2.4)), 2)
-    iyms_21_hesap = round(float(ns.get("iyms_21", 0) or 0) if float(ns.get("iyms_21", 0) or 0) > 1.01 else max(14.0, min(48.0, o1 * 9.5 + o2 * 2.4)), 2)
+    ham_iyms_12 = float(ns.get("iyms_12", 0) or 0)
+    ham_iyms_21 = float(ns.get("iyms_21", 0) or 0)
+    market_sayisi = int(mac.get("market_sayisi", 0) or 0)
+    iyms_acik_gercek = (ham_iyms_12 > 1.01 and ham_iyms_21 > 1.01) or (market_sayisi >= 15)
+
+    iyms_12_hesap = round(ham_iyms_12 if ham_iyms_12 > 1.01 else (max(14.0, min(48.0, o2 * 9.5 + o1 * 2.4)) if iyms_acik_gercek else 0.0), 2)
+    iyms_21_hesap = round(ham_iyms_21 if ham_iyms_21 > 1.01 else (max(14.0, min(48.0, o1 * 9.5 + o2 * 2.4)) if iyms_acik_gercek else 0.0), 2)
 
     return {
         "kaynak": kaynak, "ev_xg": ev_xg, "dep_xg": dep_xg,
