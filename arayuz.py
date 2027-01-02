@@ -247,6 +247,7 @@ sekme1, sekme2, sekme3, sekme4 = st.tabs([
     f"🔴 Canlı Maçlar ({len(canli_maclar)})",
     f"🏁 SONUÇLANAN MAÇLAR ({len(biten_maclar)})"
 ])
+
 with sekme1:
     if not baslamamis_maclar:
         st.info("Bu tarihte Nesine bülteninde henüz başlamamış maç bulunmuyor.")
@@ -285,8 +286,11 @@ with sekme1:
 
             p_1den2 = an_tekil.get("iht_1_2", 0)
             p_2den1 = an_tekil.get("iht_2_1", 0)
-            nesine_acik_mi = str(m.get("id", "")).startswith("ns_") and an_tekil["o1"] > 1.01 and an_tekil["o0"] > 1.01 and an_tekil["o2"] > 1.01
-            if nesine_acik_mi and max(p_1den2, p_2den1) >= 2.2:
+            oran_1den2 = float(an_tekil.get("iyms_12_oran", 0) or 0)
+            oran_2den1 = float(an_tekil.get("iyms_21_oran", 0) or 0)
+            iyms_acik_mi = str(m.get("id", "")).startswith("ns_") and oran_1den2 > 1.01 and oran_2den1 > 1.01
+
+            if iyms_acik_mi and max(p_1den2, p_2den1) >= 2.2:
                 if p_2den1 >= p_1den2:
                     d_tip, d_oran = "🚨 2'DEN 1 (İY 2 / MS 1 — Ters Köşe Dönüş)", p_2den1
                 else:
@@ -294,7 +298,7 @@ with sekme1:
                 surpriz_donus_adaylar.append({
                     "dt": tr_dt_val, "saat": saat_tr, "mac": m["name"], "lig": l_ad,
                     "tip": d_tip, "oran": round(d_oran, 2),
-                    "o1": an_tekil["o1"], "o0": an_tekil["o0"], "o2": an_tekil["o2"]
+                    "oran_1den2": oran_1den2, "oran_2den1": oran_2den1
                 })
 
         bol_gollu_adaylar.sort(key=lambda x: (x[0], x[3]))
@@ -302,8 +306,8 @@ with sekme1:
         surpriz_donus_adaylar.sort(key=lambda x: x["oran"], reverse=True)
 
         if surpriz_donus_adaylar:
-            with st.expander(f"🕵️ SÜRPRİZ DÖNÜŞ & 1'DEN 2 / 2'DEN 1 TESPİT RADARI ({len(surpriz_donus_adaylar)} Maç — Sadece Nesine Oranları Açık Maçlar)", expanded=True):
-                st.caption("Nesine bülteninde oranları kapalı olan maçlar tamamen elenmiştir; yalnızca Nesine oranları aktif açık olan ve ters köşe dönüş potansiyeli yüksek maçlar listelenir.")
+            with st.expander(f"🕵️ SÜRPRİZ DÖNÜŞ & 1'DEN 2 / 2'DEN 1 TESPİT RADARI ({len(surpriz_donus_adaylar)} Maç — Sadece Nesine 1'den 2 & 2'den 1 Oranları Açık Maçlar)", expanded=True):
+                st.caption("Nesine bülteninde İlk Yarı / Maç Sonucu (1'den 2 ve 2'den 1) oranları kapalı olan maçlar tamamen elenmiştir; yalnızca 1'den 2 ve 2'den 1 oranları aktif açık olan maçlar listelenir.")
                 for sd in surpriz_donus_adaylar[:10]:
                     st.markdown(f"""
                     <div class="surpriz-donus-kutu">
@@ -311,7 +315,7 @@ with sekme1:
                             <div>
                                 <span style="color:#7dd3fc; font-weight:900; font-size:12px;">📅 {secilen_tarih_yazili} • 🕒 {sd['saat']} (TSİ) • {sd['lig']}</span><br>
                                 <span style="font-size:16px; font-weight:900; color:#ffffff;">⚽ {sd['mac']}</span><br>
-                                <span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:12px; font-weight:800; padding:2px 8px; border-radius:6px; display:inline-block; margin-top:4px;">🟡 Nesine Oranları ➔ MS1: {sd['o1']:.2f} | MS0: {sd['o0']:.2f} | MS2: {sd['o2']:.2f}</span>
+                                <span style="background:rgba(255,255,255,0.14); color:#fde047; font-size:13px; font-weight:900; padding:3px 10px; border-radius:6px; display:inline-block; margin-top:4px;">🟡 Nesine İY/MS Oranları ➔ 1'den 2: {sd['oran_1den2']:.2f} &nbsp;|&nbsp; 2'den 1: {sd['oran_2den1']:.2f}</span>
                             </div>
                             <div style="text-align:right;">
                                 <span style="background:#38bdf8; color:#0f172a; font-weight:900; font-size:13px; padding:4px 12px; border-radius:8px;">{sd['tip']}</span>
@@ -340,7 +344,6 @@ with sekme1:
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
-
         on_plana_cikanlar = sorted(bol_gollu_adaylar, key=lambda x: x[1], reverse=True)[:3]
         if on_plana_cikanlar:
             st.markdown("#### 🔥 Öne Çıkan +3 Gol (MS 2.5 ÜST & Üzeri) Potansiyelli Maçlar")
